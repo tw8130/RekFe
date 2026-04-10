@@ -1,0 +1,691 @@
+/* src/styles/navbar.css - UPDATED WITH ROLE-BASED STYLES */
+
+/* ==================== BASE NAVBAR STYLES ==================== */
+.navbar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 205px;
+  height: 70px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.5rem;
+  z-index: 999;
+  transition: left 0.3s ease;
+  box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.03);
+  font-family: 'Century Gothic', 'CenturyGothic', 'AppleGothic', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* When sidebar is collapsed */
+.app-container .sidebar.collapsed ~ .main-content-wrapper .navbar {
+  left: 60px;
+}
+
+/* ==================== OFFICER NAVBAR (DARK BROWN THEME) ==================== */
+.officer-navbar {
+  background: white;
+  border-bottom: 1px solid rgba(92, 71, 48, 0.08);
+}
+
+/* src/styles/navbar.css - ADD ADMIN STYLES */
+
+/* ==================== ADMIN NAVBAR (PURPLE/TEAL THEME) ==================== */
+.admin-navbar {
+  background: white;
+  border-bottom: 1px solid rgba(74, 35, 90, 0.08);
+}
+
+/* Admin Menu Toggle */
+.admin-menu-toggle {
+  border-color: rgba(74, 35, 90, 0.12);
+  color: #4a235a;
+}
+
+.admin-menu-toggle:hover {
+  background: #f8f5fa;
+  border-color: #9b59b6;
+  transform: scale(1.05);
+}
+
+/* Admin Page Title */
+.admin-navbar .page-title h2 {
+  color: #4a235a;
+}
+
+/* Admin Subtitle */
+.admin-subtitle {
+  color: #666666;
+}
+
+/* Admin Badge */
+.admin-badge {
+  background: rgba(155, 89, 182, 0.1);
+  color: #8e44ad;
+  border: 1px solid rgba(155, 89, 182, 0.3);
+}
+
+/* Admin User Button */
+.admin-user-btn {
+  border-color: rgba(74, 35, 90, 0.12);
+}
+
+.admin-user-btn:hover {
+  background: #f8f5fa;
+  border-color: #9b59b6;
+  transform: scale(1.05);
+}
+
+/* Admin Avatar */
+.admin-avatar {
+  background: linear-gradient(135deg, #4a235a, #2c3e50);
+  color: white;
+}
+
+.admin-user-btn[aria-expanded="true"] .admin-avatar {
+  background: linear-gradient(135deg, #2c3e50, #1a252f);
+}
+
+/* Admin Dropdown Avatar */
+.admin-dropdown-avatar {
+  background: linear-gradient(135deg, #4a235a, #2c3e50);
+}
+
+/* Admin Dropdown Role */
+.admin-dropdown-role {
+  color: #8e44ad;
+}
+
+/* Admin focus */
+.admin-menu-toggle:focus,
+.admin-user-btn:focus {
+  outline-color: rgba(155, 89, 182, 0.5);
+}
+
+/* ==================== SUPERVISOR NAVBAR (DARK GRAY/BLACK THEME) ==================== */
+.supervisor-navbar {
+  background: white;
+  border-bottom: 1px solid rgba(44, 62, 80, 0.08);
+}
+
+.navbar-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.navbar-right {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+/* Menu Toggle Button */
+.menu-toggle-btn {
+  width: 40px;
+  height: 40px;
+  border: 1px solid;
+  border-radius: 8px;
+  background: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+  font-family: inherit;
+}
+
+/* Officer Menu Toggle */
+.officer-menu-toggle {
+  border-color: rgba(92, 71, 48, 0.12);
+  color: #5c4730;
+}
+
+.officer-menu-toggle:hover {
+  background: #f5f0ea;
+  border-color: #d4a762;
+  transform: scale(1.05);
+}
+
+/* Supervisor Menu Toggle */
+.supervisor-menu-toggle {
+  border-color: rgba(44, 62, 80, 0.12);
+  color: #2c3e50;
+}
+
+.supervisor-menu-toggle:hover {
+  background: #f8f9fa;
+  border-color: #3498db;
+  transform: scale(1.05);
+}
+
+/* Page Title */
+.page-title h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.1px;
+  font-family: inherit;
+  line-height: 1.2;
+}
+
+/* Officer Page Title */
+.officer-navbar .page-title h2 {
+  color: #3c2a1c;
+}
+
+/* Supervisor Page Title */
+.supervisor-navbar .page-title h2 {
+  color: #2c3e50;
+}
+
+.page-subtitle {
+  margin: 3px 0 0 0;
+  font-size: 11px;
+  opacity: 0.8;
+  font-family: inherit;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+}
+
+/* Officer Subtitle */
+.officer-subtitle {
+  color: #666666;
+}
+
+/* Supervisor Subtitle */
+.supervisor-subtitle {
+  color: #666666;
+}
+
+/* Role Badge */
+.role-badge {
+  padding: 4px 12px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  font-family: inherit;
+}
+
+/* Officer Badge */
+.officer-badge {
+  background: rgba(212, 167, 98, 0.1);
+  color: #b88a3e;
+  border: 1px solid rgba(212, 167, 98, 0.3);
+}
+
+/* Supervisor Badge */
+.supervisor-badge {
+  background: rgba(52, 152, 219, 0.1);
+  color: #2980b9;
+  border: 1px solid rgba(52, 152, 219, 0.3);
+}
+
+/* User Profile */
+.user-profile {
+  position: relative;
+}
+
+/* User Button */
+.user-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid;
+  border-radius: 50%;
+  background: white;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  padding: 0;
+  overflow: hidden;
+  font-family: inherit;
+}
+
+/* Officer User Button */
+.officer-user-btn {
+  border-color: rgba(92, 71, 48, 0.12);
+}
+
+.officer-user-btn:hover {
+  background: #f5f0ea;
+  border-color: #d4a762;
+  transform: scale(1.05);
+}
+
+/* Supervisor User Button */
+.supervisor-user-btn {
+  border-color: rgba(44, 62, 80, 0.12);
+}
+
+.supervisor-user-btn:hover {
+  background: #f8f9fa;
+  border-color: #3498db;
+  transform: scale(1.05);
+}
+
+/* User Avatar */
+.user-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  font-weight: 700;
+  transition: all 0.3s ease;
+  font-family: inherit;
+  letter-spacing: 0.2px;
+}
+
+/* Officer Avatar */
+.officer-avatar {
+  background: linear-gradient(135deg, #5c4730, #3c2a1c);
+  color: white;
+}
+
+/* Supervisor Avatar */
+.supervisor-avatar {
+  background: linear-gradient(135deg, #2c3e50, #1a252f);
+  color: white;
+}
+
+/* Rotate dropdown icon when menu is open */
+.user-btn[aria-expanded="true"] .user-avatar {
+  transform: scale(0.95);
+}
+
+.user-btn[aria-expanded="true"] .officer-avatar {
+  background: linear-gradient(135deg, #3c2a1c, #2c1810);
+}
+
+.user-btn[aria-expanded="true"] .supervisor-avatar {
+  background: linear-gradient(135deg, #1a252f, #121a23);
+}
+
+/* User Dropdown */
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 220px;
+  background: white;
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+  border: 1px solid rgba(44, 62, 80, 0.08);
+  padding: 16px;
+  z-index: 1000;
+  animation: fadeIn 0.2s ease;
+  font-family: inherit;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Dropdown Header */
+.dropdown-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+/* Dropdown Avatar */
+.dropdown-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+  font-family: inherit;
+  letter-spacing: 0.2px;
+  color: white;
+}
+
+/* Officer Dropdown Avatar */
+.officer-dropdown-avatar {
+  background: linear-gradient(135deg, #5c4730, #3c2a1c);
+}
+
+/* Supervisor Dropdown Avatar */
+.supervisor-dropdown-avatar {
+  background: linear-gradient(135deg, #2c3e50, #1a252f);
+}
+
+.dropdown-header h4 {
+  margin: 0;
+  font-size: 13px;
+  color: #3c2a1c;
+  font-weight: 600;
+  line-height: 1.3;
+  font-family: inherit;
+  letter-spacing: 0.1px;
+}
+
+.dropdown-role {
+  margin: 2px 0 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  font-family: inherit;
+  letter-spacing: 0.2px;
+}
+
+/* Officer Dropdown Role */
+.officer-dropdown-role {
+  color: #b88a3e;
+}
+
+/* Supervisor Dropdown Role */
+.supervisor-dropdown-role {
+  color: #2980b9;
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: rgba(44, 62, 80, 0.08);
+  margin: 8px 0;
+}
+
+.dropdown-item {
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+  font-size: 12px;
+  color: #5c4730;
+  text-align: left;
+  margin-bottom: 4px;
+  font-family: inherit;
+  font-weight: 500;
+  letter-spacing: 0.1px;
+}
+
+.dropdown-item:hover {
+  background: #f5f0ea;
+  transform: translateX(2px);
+}
+
+.dropdown-item .icon {
+  font-size: 14px;
+  width: 18px;
+  opacity: 0.8;
+}
+
+.dropdown-item.logout {
+  color: #c0392b;
+  font-weight: 600;
+}
+
+.dropdown-item.logout:hover {
+  background: rgba(192, 57, 43, 0.1);
+}
+
+/* Responsive Styles */
+@media (max-width: 1200px) {
+  .navbar {
+    left: 200px;
+  }
+  
+  .sidebar.collapsed ~ .navbar {
+    left: 55px;
+  }
+  
+  .page-title h2 {
+    font-size: 17px;
+  }
+  
+  .page-subtitle {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 992px) {
+  .navbar {
+    left: 200px;
+  }
+  
+  .sidebar.collapsed ~ .navbar {
+    left: 55px;
+  }
+  
+  .navbar-left {
+    gap: 10px;
+  }
+  
+  .navbar-right {
+    gap: 10px;
+  }
+  
+  .role-badge {
+    padding: 3px 10px;
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    left: 0;
+  }
+  
+  .sidebar:not(.collapsed) ~ .navbar {
+    left: 190px;
+  }
+  
+  .sidebar.collapsed ~ .navbar {
+    left: 50px;
+  }
+  
+  .menu-toggle-btn {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  
+  .page-title h2 {
+    font-size: 16px;
+  }
+  
+  .page-subtitle {
+    font-size: 10px;
+  }
+  
+  .user-btn {
+    width: 36px;
+    height: 36px;
+  }
+  
+  .user-avatar {
+    font-size: 14px;
+  }
+  
+  .role-badge {
+    display: none;
+  }
+  
+  .user-dropdown {
+    width: 180px;
+    right: -8px;
+    padding: 14px;
+  }
+  
+  .dropdown-avatar {
+    width: 32px;
+    height: 32px;
+    font-size: 13px;
+  }
+  
+  .dropdown-header h4 {
+    font-size: 12px;
+  }
+  
+  .dropdown-item {
+    padding: 8px 10px;
+    font-size: 11px;
+  }
+  
+  .dropdown-item .icon {
+    font-size: 13px;
+    width: 16px;
+  }
+}
+
+@media (max-width: 576px) {
+  .navbar {
+    padding: 0 12px;
+    height: 3.5rem;
+  }
+  
+  .navbar-left {
+    gap: 10px;
+  }
+  
+  .navbar-right {
+    gap: 10px;
+  }
+  
+  .page-title h2 {
+    font-size: 15px;
+  }
+  
+  .page-subtitle {
+    font-size: 9px;
+    margin-top: 2px;
+  }
+  
+  .user-btn {
+    width: 34px;
+    height: 34px;
+  }
+  
+  .user-avatar {
+    font-size: 13px;
+  }
+  
+  .user-dropdown {
+    width: 160px;
+    padding: 12px;
+    right: -10px;
+  }
+  
+  .dropdown-avatar {
+    width: 30px;
+    height: 30px;
+    font-size: 12px;
+  }
+  
+  .dropdown-header h4 {
+    font-size: 11px;
+  }
+  
+  .dropdown-item {
+    font-size: 10px;
+    padding: 7px 9px;
+  }
+}
+
+@media (max-width: 400px) {
+  .navbar {
+    padding: 0 8px;
+  }
+  
+  .navbar-right {
+    gap: 8px;
+  }
+  
+  .menu-toggle-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 14px;
+  }
+  
+  .page-title h2 {
+    font-size: 14px;
+  }
+  
+  .page-subtitle {
+    font-size: 8px;
+  }
+  
+  .user-btn {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .user-avatar {
+    font-size: 12px;
+  }
+  
+  .user-dropdown {
+    width: 150px;
+    right: -12px;
+    padding: 10px;
+  }
+  
+  .dropdown-avatar {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  
+  .dropdown-header h4 {
+    font-size: 10px;
+  }
+  
+  .dropdown-item {
+    padding: 6px 8px;
+    font-size: 9px;
+  }
+  
+  .dropdown-item .icon {
+    font-size: 11px;
+    width: 14px;
+  }
+}
+
+/* Focus states for accessibility */
+.menu-toggle-btn:focus,
+.user-btn:focus {
+  outline: 2px solid;
+  outline-offset: 2px;
+}
+
+/* Officer focus */
+.officer-menu-toggle:focus,
+.officer-user-btn:focus {
+  outline-color: rgba(212, 167, 98, 0.5);
+}
+
+/* Supervisor focus */
+.supervisor-menu-toggle:focus,
+.supervisor-user-btn:focus {
+  outline-color: rgba(52, 152, 219, 0.5);
+}
+
+.dropdown-item:focus {
+  outline: 2px solid rgba(92, 71, 48, 0.3);
+  outline-offset: -2px;
+}
