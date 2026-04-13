@@ -1,9 +1,8 @@
-// src/LayoutWrapper.jsx
 import React from 'react';
 
 const LayoutWrapper = ({ children }) => {
   return (
-    <div className="min-h-screen bg-ncb-lightbg">
+    <div className="min-h-screen bg-gray-50">
       {children}
     </div>
   );

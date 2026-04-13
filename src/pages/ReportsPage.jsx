@@ -1,46 +1,31 @@
-// src/pages/ReportsPage.jsx - COMPLETELY FIXED
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Box,
-  Typography,
-  LinearProgress,
-  Alert,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions
-} from '@mui/material';
-import {
-  Refresh,
-  Assessment,
-  People,
-  Payments,
-  EventNote,
-  Today,
-  DateRange,
-  CalendarMonth,
+  RefreshCw,
   Download,
-  TableChart,
-  Close,
-  AssignmentInd,
-  SupervisorAccount,
-  Groups,
+  Users,
+  Wallet,
   Receipt,
-  AttachMoney,
+  Calendar,
   TrendingUp,
-  Warning,
+  AlertCircle,
   CheckCircle,
-  Cancel,
-  AccessTime
-} from '@mui/icons-material';
+  XCircle,
+  Clock,
+  FileText,
+  Table,
+  X,
+  DollarSign,
+  FileSpreadsheet,
+  Image
+} from 'lucide-react';
 import authService from '../services/auth.service';
-import { authAxios } from '../services/api'; // ✅ IMPORT the configured axios instance
-import LayoutWrapper from "../LayoutWrapper";
-import '../styles/reportspage.css';
+import { authAxios } from '../services/api';
+import reportExportService from '../services/reportExportService';
 
-const ReportsPage = () => {
+const ReportsPage = ({ onSearch, searchValue = '' }) => {
   const navigate = useNavigate();
+  const reportRef = useRef(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [exportLoading, setExportLoading] = useState(false);
@@ -52,7 +37,6 @@ const ReportsPage = () => {
     endDate: ''
   });
 
-  // Report data states
   const [customersReport, setCustomersReport] = useState({
     data: [],
     summary: {
@@ -88,38 +72,81 @@ const ReportsPage = () => {
     }
   });
 
-  // User role state
   const [userRole, setUserRole] = useState('officer');
   const [isSupervisor, setIsSupervisor] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [currentUser, setCurrentUser] = useState(null);
 
-  // Get user info from auth service
+  const formatCurrency = (amount) => {
+    const numAmount = parseFloat(amount || 0);
+    return new Intl.NumberFormat('en-KE', {
+      style: 'currency',
+      currency: 'KES',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(numAmount);
+  };
+
+  const formatNumber = (num) => {
+    return new Intl.NumberFormat('en-KE').format(num || 0);
+  };
+
+  const formatDateDMY = (dateString) => {
+    if (!dateString) return 'N/A';
+    try {
+      const date = new Date(dateString);
+      const localDate = new Date(date.getTime() + (3 * 60 * 60 * 1000));
+      const day = String(localDate.getDate()).padStart(2, '0');
+      const month = String(localDate.getMonth() + 1).padStart(2, '0');
+      const year = String(localDate.getFullYear()).slice(-2);
+      return `${day}/${month}/${year}`;
+    } catch { return 'N/A'; }
+  };
+
+  const formatDateTimeDMY = (dateString) => {
+    if (!dateString) return { date: 'N/A', time: '', full: 'N/A' };
+    try {
+      const date = new Date(dateString);
+      const localDate = new Date(date.getTime() + (3 * 60 * 60 * 1000));
+      const day = String(localDate.getDate()).padStart(2, '0');
+      const month = String(localDate.getMonth() + 1).padStart(2, '0');
+      const year = String(localDate.getFullYear()).slice(-2);
+      const hours = String(localDate.getHours()).padStart(2, '0');
+      const minutes = String(localDate.getMinutes()).padStart(2, '0');
+      return { date: `${day}/${month}/${year}`, time: `${hours}:${minutes}`, full: `${day}/${month}/${year} ${hours}:${minutes}` };
+    } catch { return { date: 'N/A', time: '', full: 'N/A' }; }
+  };
+
+  const getStatusConfig = (status) => {
+    const statusUpper = status?.toUpperCase();
+    switch (statusUpper) {
+      case 'SUCCESS':
+      case 'FULFILLED':
+        return { icon: CheckCircle, label: status, color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' };
+      case 'FAILED':
+      case 'BROKEN':
+        return { icon: XCircle, label: status, color: 'text-red-600', bg: 'bg-red-50', border: 'border-red-200' };
+      case 'PENDING':
+        return { icon: Clock, label: status, color: 'text-yellow-600', bg: 'bg-yellow-50', border: 'border-yellow-200' };
+      default:
+        return { icon: AlertCircle, label: status || 'Unknown', color: 'text-gray-500', bg: 'bg-gray-50', border: 'border-gray-200' };
+    }
+  };
+
   const getUserInfo = () => {
     const user = authService.getCurrentUser();
+    setCurrentUser(user);
     if (!user) return { role: 'officer', isSupervisor: false, isAdmin: false };
-    
     const role = user.role?.toLowerCase() || 'officer';
-    const isSupervisorUser = role === 'supervisor';
-    const isAdminUser = role === 'admin';
-    
-    console.log('👤 Reports Page - User Info:', { 
-      username: user.username, 
-      role: role, 
-      isSupervisor: isSupervisorUser,
-      isAdmin: isAdminUser,
-      userId: user.id || user._id
-    });
-    
-    return { 
-      role, 
-      isSupervisor: isSupervisorUser, 
-      isAdmin: isAdminUser,
+    return {
+      role,
+      isSupervisor: role === 'supervisor',
+      isAdmin: role === 'admin',
       userId: user.id || user._id,
-      username: user.username 
+      username: user.username
     };
   };
 
-  // Get date range based on selected time range
   const getDateRange = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -129,12 +156,10 @@ const ReportsPage = () => {
     endDate.setHours(23, 59, 59, 999);
 
     if (selectedTimeRange === 'today') {
-      // Already set to today
+      // Already set
     } else if (selectedTimeRange === 'week') {
-      // Start of week (Sunday)
       startDate.setDate(today.getDate() - today.getDay());
     } else if (selectedTimeRange === 'month') {
-      // Start of month
       startDate.setDate(1);
     } else if (selectedTimeRange === 'custom' && customDateRange.startDate && customDateRange.endDate) {
       startDate = new Date(customDateRange.startDate);
@@ -151,21 +176,16 @@ const ReportsPage = () => {
     };
   };
 
-  // Fetch report data based on selected type
   const fetchReportData = async () => {
     try {
       setLoading(true);
       setError(null);
-
       const userInfo = getUserInfo();
-      
-      // Update local state
       setUserRole(userInfo.role);
       setIsSupervisor(userInfo.isSupervisor);
       setIsAdmin(userInfo.isAdmin);
 
       const dateRange = getDateRange();
-      console.log(`📅 Fetching ${selectedReportType} report with date range:`, dateRange);
 
       if (selectedReportType === 'customers') {
         await fetchCustomersReport(dateRange, userInfo);
@@ -174,11 +194,9 @@ const ReportsPage = () => {
       } else if (selectedReportType === 'promises') {
         await fetchPromisesReport(dateRange, userInfo);
       }
-
     } catch (err) {
-      console.error("Reports error:", err.response?.data || err.message);
+      console.error("Reports error:", err);
       setError(err.response?.data?.message || "Failed to load report data");
-
       if (err.response?.status === 401) {
         authService.logout();
         navigate("/login");
@@ -188,32 +206,21 @@ const ReportsPage = () => {
     }
   };
 
-  // Fetch customers report
   const fetchCustomersReport = async (dateRange, userInfo) => {
     try {
-      console.log("🔍 Fetching customers report...");
-      
-      let endpoint = '/customers/report';
-      let params = {
-        startDate: dateRange.startDateTime,
-        endDate: dateRange.endDateTime
-      };
+      let endpoint = '/reports/customers';
+      let params = { startDate: dateRange.startDateTime, endDate: dateRange.endDateTime };
 
-      // For officers, get only assigned customers
       if (userInfo.role === 'officer') {
-        endpoint = '/customers/assigned-to-me/report';
+        endpoint = '/reports/assigned-to-me/customers';
       }
 
-      console.log(`📡 GET ${endpoint}`, params);
-      const response = await authAxios.get(endpoint, { params }); // ✅ Use authAxios
-      
-      console.log("📥 Customers report response:", response.data);
+      const response = await authAxios.get(endpoint, { params });
       
       if (response.data.success) {
-        // Ensure data structure matches what the component expects
-        const reportData = response.data.data || { data: [], summary: {} };
+        const reportData = response.data.data;
         setCustomersReport({
-          data: reportData.customers || reportData.data || [],
+          data: reportData.customers || [],
           summary: reportData.summary || {
             totalCustomers: 0,
             totalLoanPortfolio: 0,
@@ -222,41 +229,23 @@ const ReportsPage = () => {
             inArrears: 0
           }
         });
-      } else {
-        setError(response.data.message || 'Failed to load customers report');
       }
     } catch (error) {
-      console.error('❌ Error fetching customers report:', error);
-      console.error('Error details:', error.response?.data);
+      console.error('Error fetching customers report:', error);
       throw error;
     }
   };
 
-  // Fetch transactions report
   const fetchTransactionsReport = async (dateRange, userInfo) => {
     try {
-      console.log("🔍 Fetching transactions report...");
-      
-      let endpoint = '/payments/report';
-      let params = {
-        startDate: dateRange.startDateTime,
-        endDate: dateRange.endDateTime
-      };
-
-      // For officers, get only their transactions
-      if (userInfo.role === 'officer') {
-        endpoint = '/payments/my-transactions/report';
-      }
-
-      console.log(`📡 GET ${endpoint}`, params);
-      const response = await authAxios.get(endpoint, { params }); // ✅ Use authAxios
-      
-      console.log("📥 Transactions report response:", response.data);
+      const response = await authAxios.get('/reports/transactions', { 
+        params: { startDate: dateRange.startDateTime, endDate: dateRange.endDateTime }
+      });
       
       if (response.data.success) {
-        const reportData = response.data.data || { transactions: [], summary: {} };
+        const reportData = response.data.data;
         setTransactionsReport({
-          data: reportData.transactions || reportData.data || [],
+          data: reportData.transactions || [],
           summary: reportData.summary || {
             totalTransactions: 0,
             totalAmount: 0,
@@ -266,41 +255,23 @@ const ReportsPage = () => {
             averageAmount: 0
           }
         });
-      } else {
-        setError(response.data.message || 'Failed to load transactions report');
       }
     } catch (error) {
-      console.error('❌ Error fetching transactions report:', error);
-      console.error('Error details:', error.response?.data);
+      console.error('Error fetching transactions report:', error);
       throw error;
     }
   };
 
-  // Fetch promises report
   const fetchPromisesReport = async (dateRange, userInfo) => {
     try {
-      console.log("🔍 Fetching promises report...");
-      
-      let endpoint = '/promises/report';
-      let params = {
-        startDate: dateRange.startDateTime,
-        endDate: dateRange.endDateTime
-      };
-
-      // For officers, get only their promises
-      if (userInfo.role === 'officer') {
-        endpoint = '/promises/my-promises/report';
-      }
-
-      console.log(`📡 GET ${endpoint}`, params);
-      const response = await authAxios.get(endpoint, { params }); // ✅ Use authAxios
-      
-      console.log("📥 Promises report response:", response.data);
+      const response = await authAxios.get('/reports/promises', { 
+        params: { startDate: dateRange.startDateTime, endDate: dateRange.endDateTime }
+      });
       
       if (response.data.success) {
-        const reportData = response.data.data || { promises: [], summary: {} };
+        const reportData = response.data.data;
         setPromisesReport({
-          data: reportData.promises || reportData.data || [],
+          data: reportData.promises || [],
           summary: reportData.summary || {
             totalPromises: 0,
             totalAmount: 0,
@@ -310,103 +281,166 @@ const ReportsPage = () => {
             fulfillmentRate: 0
           }
         });
-      } else {
-        setError(response.data.message || 'Failed to load promises report');
       }
     } catch (error) {
-      console.error('❌ Error fetching promises report:', error);
-      console.error('Error details:', error.response?.data);
+      console.error('Error fetching promises report:', error);
       throw error;
     }
   };
 
-  // Export report
-  const exportReport = async (format) => {
+  // Prepare data for export
+  const prepareExportData = () => {
+    let items = [];
+    let totalAmount = 0;
+    let successCount = 0;
+
+    if (selectedReportType === 'customers') {
+      items = customersReport.data;
+      totalAmount = customersReport.summary.totalLoanPortfolio;
+      successCount = customersReport.summary.activeCustomers;
+    } else if (selectedReportType === 'transactions') {
+      items = transactionsReport.data;
+      totalAmount = transactionsReport.summary.totalAmount;
+      successCount = transactionsReport.summary.successfulCount;
+    } else if (selectedReportType === 'promises') {
+      items = promisesReport.data;
+      totalAmount = promisesReport.summary.totalAmount;
+      successCount = promisesReport.summary.fulfilledCount;
+    }
+
+    const totalRecords = items.length;
+    const averageValue = totalRecords > 0 ? totalAmount / totalRecords : 0;
+    const successRate = totalRecords > 0 ? (successCount / totalRecords) * 100 : 0;
+    
+    // Calculate highest and lowest
+    let highestValue = 0;
+    let lowestValue = Infinity;
+    items.forEach(item => {
+      let val = 0;
+      if (selectedReportType === 'customers') val = parseFloat(item.loanBalance || 0);
+      else if (selectedReportType === 'transactions') val = parseFloat(item.amount || 0);
+      else if (selectedReportType === 'promises') val = parseFloat(item.promiseAmount || 0);
+      
+      if (val > highestValue) highestValue = val;
+      if (val < lowestValue && val > 0) lowestValue = val;
+    });
+    if (lowestValue === Infinity) lowestValue = 0;
+
+    // Prepare metrics
+    const metrics = [];
+    if (selectedReportType === 'customers') {
+      metrics.push(
+        { label: 'Total Customers', value: customersReport.summary.totalCustomers, target: '50', status: customersReport.summary.totalCustomers >= 50 },
+        { label: 'Active Customers', value: customersReport.summary.activeCustomers, target: '40', status: customersReport.summary.activeCustomers >= 40 },
+        { label: 'In Arrears', value: customersReport.summary.inArrears, target: '5', status: customersReport.summary.inArrears <= 5 },
+        { label: 'Loan Portfolio', value: formatCurrency(customersReport.summary.totalLoanPortfolio), target: 'KES 10,000,000', status: customersReport.summary.totalLoanPortfolio >= 10000000 },
+        { label: 'Total Arrears', value: formatCurrency(customersReport.summary.totalArrears), target: 'KES 500,000', status: customersReport.summary.totalArrears <= 500000 }
+      );
+    } else if (selectedReportType === 'transactions') {
+      metrics.push(
+        { label: 'Total Transactions', value: transactionsReport.summary.totalTransactions, target: '100', status: transactionsReport.summary.totalTransactions >= 100 },
+        { label: 'Successful', value: transactionsReport.summary.successfulCount, target: '80', status: transactionsReport.summary.successfulCount >= 80 },
+        { label: 'Failed', value: transactionsReport.summary.failedCount, target: '10', status: transactionsReport.summary.failedCount <= 10 },
+        { label: 'Success Rate', value: `${((transactionsReport.summary.successfulCount / transactionsReport.summary.totalTransactions) * 100 || 0).toFixed(1)}%`, target: '80%', status: ((transactionsReport.summary.successfulCount / transactionsReport.summary.totalTransactions) * 100 || 0) >= 80 }
+      );
+    } else if (selectedReportType === 'promises') {
+      metrics.push(
+        { label: 'Total Promises', value: promisesReport.summary.totalPromises, target: '50', status: promisesReport.summary.totalPromises >= 50 },
+        { label: 'Fulfilled', value: promisesReport.summary.fulfilledCount, target: '40', status: promisesReport.summary.fulfilledCount >= 40 },
+        { label: 'Broken', value: promisesReport.summary.brokenCount, target: '5', status: promisesReport.summary.brokenCount <= 5 },
+        { label: 'Fulfillment Rate', value: `${promisesReport.summary.fulfillmentRate?.toFixed(1) || 0}%`, target: '80%', status: (promisesReport.summary.fulfillmentRate || 0) >= 80 }
+      );
+    }
+
+    return {
+      items,
+      totalRecords,
+      totalAmount,
+      averageValue,
+      successRate,
+      highestValue,
+      lowestValue,
+      metrics
+    };
+  };
+
+  // Excel Export
+  const handleExportExcel = () => {
     try {
       setExportLoading(true);
       const userInfo = getUserInfo();
       const dateRange = getDateRange();
-
-      let endpoint = '';
-      let filename = '';
-
-      // Determine endpoint based on report type
-      if (selectedReportType === 'customers') {
-        endpoint = userInfo.role === 'officer' 
-          ? '/customers/assigned-to-me/export' 
-          : '/customers/export';
-        filename = `customers_report_${dateRange.startDate}_to_${dateRange.endDate}`;
-      } else if (selectedReportType === 'transactions') {
-        endpoint = '/payments/export';
-        filename = `transactions_report_${dateRange.startDate}_to_${dateRange.endDate}`;
-      } else if (selectedReportType === 'promises') {
-        endpoint = '/promises/export';
-        filename = `promises_report_${dateRange.startDate}_to_${dateRange.endDate}`;
-      }
-
-      // Add format parameter
-      const params = {
-        startDate: dateRange.startDateTime,
-        endDate: dateRange.endDateTime,
-        format: format === 'xlsx' ? 'excel' : format
-      };
-
-      console.log(`📡 Exporting to ${format}:`, { endpoint, params });
-
-      const response = await authAxios.get(endpoint, { // ✅ Use authAxios
-        params,
-        responseType: 'blob'
-      });
-
-      // Create download link
-      const url = window.URL.createObjectURL(new Blob([response.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `${filename}.${format === 'xlsx' ? 'xlsx' : 'csv'}`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
-
+      const exportData = prepareExportData();
+      
+      reportExportService.generateExcelReport(
+        exportData,
+        selectedReportType,
+        userInfo.username,
+        { startDate: dateRange.startDate, endDate: dateRange.endDate }
+      );
       setShowExportDialog(false);
     } catch (error) {
-      console.error('Export error:', error);
-      setError('Failed to export report. Please try again.');
+      console.error('Excel export error:', error);
+      setError('Failed to generate Excel report');
+      setTimeout(() => setError(null), 3000);
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
+  // PDF Export
+  const handleExportPDF = () => {
+    try {
+      setExportLoading(true);
+      const userInfo = getUserInfo();
+      const dateRange = getDateRange();
+      const exportData = prepareExportData();
+      
+      reportExportService.generatePDFReport(
+        exportData,
+        selectedReportType,
+        userInfo.username,
+        { startDate: dateRange.startDate, endDate: dateRange.endDate }
+      );
+      setShowExportDialog(false);
+    } catch (error) {
+      console.error('PDF export error:', error);
+      setError('Failed to generate PDF report');
+      setTimeout(() => setError(null), 3000);
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
+  // Image Export
+  const handleExportImage = async () => {
+    try {
+      setExportLoading(true);
+      const userInfo = getUserInfo();
+      await reportExportService.generateImageReport(reportRef.current, userInfo.username, selectedReportType);
+      setShowExportDialog(false);
+    } catch (error) {
+      console.error('Image export error:', error);
+      setError('Failed to generate image report');
+      setTimeout(() => setError(null), 3000);
     } finally {
       setExportLoading(false);
     }
   };
 
   useEffect(() => {
-    // Check authentication
-    console.log('🔐 Reports Page mounted - Auth status:', {
-      isAuthenticated: authService.isAuthenticated(),
-      token: authService.getToken() ? 'Present' : 'Missing',
-      user: authService.getCurrentUser()
-    });
-
     if (!authService.isAuthenticated()) {
-      console.log('❌ Not authenticated, redirecting to login');
       authService.logout();
       navigate('/login');
       return;
     }
-
-    const userInfo = getUserInfo();
-    setUserRole(userInfo.role);
-    setIsSupervisor(userInfo.isSupervisor);
-    setIsAdmin(userInfo.isAdmin);
-    
     fetchReportData();
   }, [selectedReportType, selectedTimeRange, customDateRange.startDate, customDateRange.endDate]);
 
-  // Handle refresh
   const handleRefresh = () => {
-    console.log('🔄 Refreshing report data...');
     fetchReportData();
   };
 
-  // Handle time range change
   const handleTimeRangeChange = (range) => {
     setSelectedTimeRange(range);
     if (range !== 'custom') {
@@ -414,777 +448,477 @@ const ReportsPage = () => {
     }
   };
 
-  // Format currency
-  const formatCurrency = (amount) => {
-    const numAmount = parseFloat(amount || 0);
-    return new Intl.NumberFormat('en-KE', {
-      style: 'currency',
-      currency: 'KES',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(numAmount);
-  };
-
-  // Format number with commas
-  const formatNumber = (num) => {
-    return new Intl.NumberFormat('en-KE').format(num || 0);
-  };
-
-  // Get role-based icon
-  const getRoleIcon = () => {
-    if (isSupervisor) return <SupervisorAccount sx={{ fontSize: 16 }} />;
-    if (isAdmin) return <Groups sx={{ fontSize: 16 }} />;
-    return <AssignmentInd sx={{ fontSize: 16 }} />;
-  };
-
-  // Get role-based subtitle
-  const getRoleSubtitle = () => {
-    if (isSupervisor) return 'Supervisor - Generate Comprehensive Reports';
-    if (isAdmin) return 'Administrator - Full Reporting Access';
-    return 'Generate My Performance Reports';
-  };
-
-  // Get role-based color classes
-  const getRoleTextColor = () => {
-    if (isSupervisor) return 'supervisor-text';
-    if (isAdmin) return 'admin-text';
-    return 'officer-text';
-  };
-
-  const getRoleAccentClass = () => {
-    if (isSupervisor) return 'supervisor-accent';
-    if (isAdmin) return 'admin-accent';
-    return 'officer-accent';
-  };
-
-  const getRolePrimaryClass = () => {
-    if (isSupervisor) return 'supervisor-primary';
-    if (isAdmin) return 'admin-primary';
-    return 'officer-primary';
-  };
-
-  // Get report type icon
-  const getReportTypeIcon = (type) => {
-    switch (type) {
-      case 'customers':
-        return <People sx={{ fontSize: 20 }} />;
-      case 'transactions':
-        return <Payments sx={{ fontSize: 20 }} />;
-      case 'promises':
-        return <EventNote sx={{ fontSize: 20 }} />;
-      default:
-        return <Assessment sx={{ fontSize: 20 }} />;
-    }
-  };
-
-  // Check if data exists for current report type
   const hasData = () => {
-    if (selectedReportType === 'customers') {
-      return customersReport.data && customersReport.data.length > 0;
-    } else if (selectedReportType === 'transactions') {
-      return transactionsReport.data && transactionsReport.data.length > 0;
-    } else if (selectedReportType === 'promises') {
-      return promisesReport.data && promisesReport.data.length > 0;
-    }
+    if (selectedReportType === 'customers') return customersReport.data && customersReport.data.length > 0;
+    if (selectedReportType === 'transactions') return transactionsReport.data && transactionsReport.data.length > 0;
+    if (selectedReportType === 'promises') return promisesReport.data && promisesReport.data.length > 0;
     return false;
   };
 
-  return (
-    <LayoutWrapper>
-      <Box className="reports-page-wrapper">
-        {loading && (
-          <Box sx={{
-            position: 'sticky',
-            top: 0,
-            left: 0,
-            right: 0,
-            zIndex: 9999,
-            mb: 2
-          }}>
-            <LinearProgress sx={{
-              height: 3,
-              backgroundColor: '#f5f0ea',
-              '& .MuiLinearProgress-bar': {
-                backgroundColor: '#5c4730'
-              }
-            }} />
-          </Box>
-        )}
-        
-        {/* Header */}
-        <Box className="reports-page-header">
-          <Box className="reports-page-header-content">
-            <Box>
-              <Typography className={`page-subtitle ${getRoleTextColor()}`} component="div">
-                {getRoleSubtitle()}
-              </Typography>
-            </Box>
-            <Box className="reports-page-header-actions">
-              <button
-                className="customer-action-btn"
-                onClick={handleRefresh}
-                disabled={loading}
-              >
-                <Refresh sx={{ fontSize: 14 }} />
-                Refresh
-              </button>
-              <button
-                className={`customer-primary-btn ${getRolePrimaryClass()}`}
-                onClick={() => setShowExportDialog(true)}
-                disabled={loading || !hasData()}
-              >
-                <Download sx={{ fontSize: 14 }} />
-                Export Report
-              </button>
-            </Box>
-          </Box>
-        </Box>
+  if (loading && !hasData()) {
+    return (
+      <div className="flex items-center justify-center h-[calc(100vh-120px)]">
+        <div className="text-center">
+          <div className="w-6 h-6 border-2 border-ncb-blue border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
+          <p className="text-xs text-ncb-text">Loading report data...</p>
+        </div>
+      </div>
+    );
+  }
 
-        {/* Report Type Selector */}
-        <div className="reports-type-selector">
+  return (
+    <div ref={reportRef} className="px-6 py-4 space-y-5 bg-white">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-ncb-heading">Reports</h1>
+          <p className="text-xs text-ncb-text mt-0.5">
+            {isSupervisor || isAdmin
+              ? 'Generate comprehensive reports across your portfolio'
+              : 'Generate your performance reports'}
+          </p>
+        </div>
+        <div className="flex gap-3">
           <button
-            className={`report-type-btn ${selectedReportType === 'customers' ? 'active' : ''} ${getRoleTextColor()}`}
-            onClick={() => setSelectedReportType('customers')}
+            onClick={handleRefresh}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
           >
-            <People sx={{ fontSize: 18 }} />
-            Customers Report
+            <RefreshCw size={14} />
+            Refresh
           </button>
           <button
-            className={`report-type-btn ${selectedReportType === 'transactions' ? 'active' : ''} ${getRoleTextColor()}`}
-            onClick={() => setSelectedReportType('transactions')}
+            onClick={() => setShowExportDialog(true)}
+            disabled={loading || !hasData()}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-ncb-blue rounded-md hover:bg-ncb-blue-light transition-colors disabled:opacity-50"
           >
-            <Payments sx={{ fontSize: 18 }} />
-            Transactions Report
-          </button>
-          <button
-            className={`report-type-btn ${selectedReportType === 'promises' ? 'active' : ''} ${getRoleTextColor()}`}
-            onClick={() => setSelectedReportType('promises')}
-          >
-            <EventNote sx={{ fontSize: 18 }} />
-            Promises Report
+            <Download size={14} />
+            Export
           </button>
         </div>
+      </div>
 
-        {/* Time Range Filter */}
-        <div className="reports-time-range">
-          <div className="time-range-buttons">
+      {/* Report Type Selector */}
+      <div className="flex gap-3">
+        {[
+          { id: 'customers', label: 'Customers Report', icon: Users },
+          { id: 'transactions', label: 'Transactions Report', icon: Receipt },
+          { id: 'promises', label: 'Promises Report', icon: Calendar }
+        ].map((type) => {
+          const Icon = type.icon;
+          return (
             <button
-              className={`time-range-btn ${selectedTimeRange === 'today' ? 'active' : ''}`}
-              onClick={() => handleTimeRangeChange('today')}
+              key={type.id}
+              onClick={() => setSelectedReportType(type.id)}
+              className={`flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-all duration-200 ${
+                selectedReportType === type.id
+                  ? 'bg-ncb-blue text-white shadow-sm'
+                  : 'bg-white text-ncb-text border border-gray-300 hover:bg-gray-50'
+              }`}
             >
-              <Today sx={{ fontSize: 14 }} />
-              Today
+              <Icon size={14} />
+              {type.label}
             </button>
-            <button
-              className={`time-range-btn ${selectedTimeRange === 'week' ? 'active' : ''}`}
-              onClick={() => handleTimeRangeChange('week')}
-            >
-              <DateRange sx={{ fontSize: 14 }} />
-              This Week
-            </button>
-            <button
-              className={`time-range-btn ${selectedTimeRange === 'month' ? 'active' : ''}`}
-              onClick={() => handleTimeRangeChange('month')}
-            >
-              <CalendarMonth sx={{ fontSize: 14 }} />
-              This Month
-            </button>
-            <button
-              className={`time-range-btn ${selectedTimeRange === 'custom' ? 'active' : ''}`}
-              onClick={() => handleTimeRangeChange('custom')}
-            >
-              <DateRange sx={{ fontSize: 14 }} />
-              Custom Range
-            </button>
+          );
+        })}
+      </div>
+
+      {/* Time Range Filter */}
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+        <div className="p-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {[
+              { id: 'today', label: 'Today', icon: Calendar },
+              { id: 'week', label: 'This Week', icon: Calendar },
+              { id: 'month', label: 'This Month', icon: Calendar },
+              { id: 'custom', label: 'Custom', icon: Calendar }
+            ].map((range) => {
+              const Icon = range.icon;
+              return (
+                <button
+                  key={range.id}
+                  onClick={() => handleTimeRangeChange(range.id)}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${
+                    selectedTimeRange === range.id
+                      ? 'bg-ncb-blue text-white'
+                      : 'bg-gray-100 text-ncb-text hover:bg-gray-200'
+                  }`}
+                >
+                  <Icon size={12} />
+                  {range.label}
+                </button>
+              );
+            })}
           </div>
 
           {selectedTimeRange === 'custom' && (
-            <div className="custom-date-range">
+            <div className="flex items-center gap-3 mt-3 pt-3 border-t border-gray-200">
               <input
                 type="date"
-                className="date-input"
                 value={customDateRange.startDate}
                 onChange={(e) => setCustomDateRange(prev => ({ ...prev, startDate: e.target.value }))}
-                max={customDateRange.endDate || undefined}
+                className="px-3 py-1.5 text-xs text-ncb-heading bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ncb-blue focus:border-transparent"
               />
-              <span className="date-separator">to</span>
+              <span className="text-xs text-ncb-text">to</span>
               <input
                 type="date"
-                className="date-input"
                 value={customDateRange.endDate}
                 onChange={(e) => setCustomDateRange(prev => ({ ...prev, endDate: e.target.value }))}
-                min={customDateRange.startDate || undefined}
+                className="px-3 py-1.5 text-xs text-ncb-heading bg-white border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-ncb-blue focus:border-transparent"
               />
             </div>
           )}
         </div>
+      </div>
 
-        {/* Report Summary Cards */}
-        {selectedReportType === 'customers' && (
-          <div className="customer-stats-grid">
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Total Customers
-                </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <People sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatNumber(customersReport.summary.totalCustomers)}
-                </div>
-                <div className="customer-stat-meta">
-                  Active: {formatNumber(customersReport.summary.activeCustomers)} | In Arrears: {formatNumber(customersReport.summary.inArrears)}
-                </div>
-              </div>
-            </div>
+      {/* Error Alert */}
+      {error && (
+        <div className="flex items-center gap-2 px-3 py-2 bg-error/10 border border-error/20 rounded-lg text-error text-xs">
+          <AlertCircle size={14} />
+          <span>{error}</span>
+        </div>
+      )}
 
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Loan Portfolio
+      {/* Stats Cards - Customers */}
+      {selectedReportType === 'customers' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Total Customers</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatNumber(customersReport.summary.totalCustomers)}</p>
                 </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <AttachMoney sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatCurrency(customersReport.summary.totalLoanPortfolio)}
-                </div>
-                <div className="customer-stat-meta">
-                  Average: {formatCurrency(customersReport.summary.totalLoanPortfolio / (customersReport.summary.totalCustomers || 1))}
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <Users size={14} className="text-white" />
                 </div>
               </div>
-            </div>
-
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Total Arrears
-                </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <Warning sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatCurrency(customersReport.summary.totalArrears)}
-                </div>
-                <div className="customer-stat-meta">
-                  {((customersReport.summary.totalArrears / customersReport.summary.totalLoanPortfolio) * 100 || 0).toFixed(1)}% of portfolio
-                </div>
-              </div>
+              <p className="text-[8px] text-ncb-text">Active: {formatNumber(customersReport.summary.activeCustomers)} | In Arrears: {formatNumber(customersReport.summary.inArrears)}</p>
             </div>
           </div>
-        )}
-
-        {selectedReportType === 'transactions' && (
-          <div className="customer-stats-grid">
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Total Transactions
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Loan Portfolio</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatCurrency(customersReport.summary.totalLoanPortfolio)}</p>
                 </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <Receipt sx={{ fontSize: 16 }} />
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <DollarSign size={14} className="text-white" />
                 </div>
               </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatNumber(transactionsReport.summary.totalTransactions)}
-                </div>
-                <div className="customer-stat-meta">
-                  Success: {formatNumber(transactionsReport.summary.successfulCount)} | Failed: {formatNumber(transactionsReport.summary.failedCount)}
-                </div>
-              </div>
-            </div>
-
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Total Amount
-                </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <AttachMoney sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatCurrency(transactionsReport.summary.totalAmount)}
-                </div>
-                <div className="customer-stat-meta">
-                  Average: {formatCurrency(transactionsReport.summary.averageAmount)}
-                </div>
-              </div>
-            </div>
-
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Success Rate
-                </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <TrendingUp sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {((transactionsReport.summary.successfulCount / transactionsReport.summary.totalTransactions) * 100 || 0).toFixed(1)}%
-                </div>
-                <div className="customer-stat-meta">
-                  Pending: {formatNumber(transactionsReport.summary.pendingCount)}
-                </div>
-              </div>
+              <p className="text-[8px] text-ncb-text">Avg: {formatCurrency(customersReport.summary.totalLoanPortfolio / (customersReport.summary.totalCustomers || 1))}</p>
             </div>
           </div>
-        )}
-
-        {selectedReportType === 'promises' && (
-          <div className="customer-stats-grid">
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Total Promises
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Total Arrears</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatCurrency(customersReport.summary.totalArrears)}</p>
                 </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <EventNote sx={{ fontSize: 16 }} />
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <AlertCircle size={14} className="text-white" />
                 </div>
               </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatNumber(promisesReport.summary.totalPromises)}
-                </div>
-                <div className="customer-stat-meta">
-                  Total Amount: {formatCurrency(promisesReport.summary.totalAmount)}
-                </div>
-              </div>
-            </div>
-
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Fulfillment Rate
-                </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <CheckCircle sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {promisesReport.summary.fulfillmentRate?.toFixed(1) || 0}%
-                </div>
-                <div className="customer-stat-meta">
-                  Fulfilled: {formatNumber(promisesReport.summary.fulfilledCount)} | Broken: {formatNumber(promisesReport.summary.brokenCount)}
-                </div>
-              </div>
-            </div>
-
-            <div className="customer-stat-card">
-              <div className={`stat-top-border ${getRoleAccentClass()}`}></div>
-              <div className="customer-stat-header">
-                <div className={`customer-stat-label ${getRoleTextColor()}`}>
-                  Pending Promises
-                </div>
-                <div className={`customer-stat-icon-wrapper ${getRoleAccentClass()}`}>
-                  <AccessTime sx={{ fontSize: 16 }} />
-                </div>
-              </div>
-              <div>
-                <div className={`customer-stat-value ${getRoleTextColor()}`}>
-                  {formatNumber(promisesReport.summary.pendingCount)}
-                </div>
-                <div className="customer-stat-meta">
-                  Amount: {formatCurrency(promisesReport.summary.totalAmount * (promisesReport.summary.pendingCount / promisesReport.summary.totalPromises || 0))}
-                </div>
-              </div>
+              <p className="text-[8px] text-ncb-text">{((customersReport.summary.totalArrears / customersReport.summary.totalLoanPortfolio) * 100 || 0).toFixed(1)}% of portfolio</p>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Error Alert */}
-        {error && (
-          <Alert severity="error" className="customer-alert" sx={{ mx: 1, mt: 1 }}>
-            {error}
-          </Alert>
-        )}
-
-        {/* Report Data Table */}
-        <Box className="customer-main-content">
-          <div className="customer-content-card">
-            <div className="customer-section-header">
-              <Box>
-                <div className={`customer-section-title ${getRoleTextColor()}`}>
-                  {selectedReportType === 'customers' && `CUSTOMERS REPORT (${customersReport.data?.length || 0})`}
-                  {selectedReportType === 'transactions' && `TRANSACTIONS REPORT (${transactionsReport.data?.length || 0})`}
-                  {selectedReportType === 'promises' && `PROMISES REPORT (${promisesReport.data?.length || 0})`}
-                  <div className={`section-title-underline ${getRoleAccentClass()}`}></div>
+      {/* Stats Cards - Transactions */}
+      {selectedReportType === 'transactions' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Total Transactions</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatNumber(transactionsReport.summary.totalTransactions)}</p>
                 </div>
-              </Box>
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <Receipt size={14} className="text-white" />
+                </div>
+              </div>
+              <p className="text-[8px] text-ncb-text">Success: {formatNumber(transactionsReport.summary.successfulCount)} | Failed: {formatNumber(transactionsReport.summary.failedCount)}</p>
             </div>
-
-            {loading ? (
-              <Box className="customer-loading">
-                <LinearProgress className={`loading-bar ${getRoleAccentClass()}`} />
-                <div className="customer-loading-text">
-                  Generating report...
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Total Amount</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatCurrency(transactionsReport.summary.totalAmount)}</p>
                 </div>
-              </Box>
-            ) : (
-              <>
-                {/* Customers Table */}
-                {selectedReportType === 'customers' && (
-                  <div className="table-container-wrapper">
-                    <table className="reports-table">
-                      <thead>
-                        <tr>
-                          <th className="customer-table-header-cell">Customer Name</th>
-                          <th className="customer-table-header-cell">Phone Number</th>
-                          <th className="customer-table-header-cell">Loan Balance</th>
-                          <th className="customer-table-header-cell">Arrears</th>
-                          <th className="customer-table-header-cell">Last Payment</th>
-                          <th className="customer-table-header-cell">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {customersReport.data && customersReport.data.length > 0 ? (
-                          customersReport.data.map((customer) => (
-                            <tr key={customer._id} className="customer-table-row">
-                              <td className="customer-table-cell">
-                                <div className="customer-name-text">{customer.name}</div>
-                                <div className="customer-account-text">{customer.loanType || 'Standard Loan'}</div>
-                              </td>
-                              <td className="customer-table-cell">{customer.phoneNumber}</td>
-                              <td className="customer-table-cell amount-cell">{formatCurrency(customer.loanBalance)}</td>
-                              <td className="customer-table-cell amount-cell">{formatCurrency(customer.arrears)}</td>
-                              <td className="customer-table-cell">{customer.lastPaymentDate ? formatDate(customer.lastPaymentDate) : 'No payments'}</td>
-                              <td className="customer-table-cell">
-                                <span className={`status-badge ${customer.isActive ? 'active' : 'inactive'}`}>
-                                  {customer.isActive ? 'Active' : 'Inactive'}
-                                </span>
-                              </td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan="6" className="no-data-cell"></td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <DollarSign size={14} className="text-white" />
+                </div>
+              </div>
+              <p className="text-[8px] text-ncb-text">Avg: {formatCurrency(transactionsReport.summary.averageAmount)}</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Success Rate</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{((transactionsReport.summary.successfulCount / transactionsReport.summary.totalTransactions) * 100 || 0).toFixed(1)}%</p>
+                </div>
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <TrendingUp size={14} className="text-white" />
+                </div>
+              </div>
+              <p className="text-[8px] text-ncb-text">Pending: {formatNumber(transactionsReport.summary.pendingCount)}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
-                {/* Transactions Table */}
-                {selectedReportType === 'transactions' && (
-                  <div className="table-container-wrapper">
-                    <table className="reports-table">
-                      <thead>
-                        <tr>
-                          <th className="customer-table-header-cell">Transaction ID</th>
-                          <th className="customer-table-header-cell">Customer</th>
-                          <th className="customer-table-header-cell">Phone</th>
-                          <th className="customer-table-header-cell">Amount</th>
-                          <th className="customer-table-header-cell">Status</th>
-                          <th className="customer-table-header-cell">Date</th>
-                          <th className="customer-table-header-cell">Receipt</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {transactionsReport.data && transactionsReport.data.length > 0 ? (
-                          transactionsReport.data.map((transaction) => (
-                            <tr key={transaction._id} className="customer-table-row">
-                              <td className="customer-table-cell">
-                                <div className="transaction-id">{transaction.transactionId}</div>
-                              </td>
-                              <td className="customer-table-cell">
-                                <div className="customer-name-text">{transaction.customerId?.name || transaction.customerName}</div>
-                              </td>
-                              <td className="customer-table-cell">{transaction.phoneNumber}</td>
-                              <td className="customer-table-cell amount-cell">{formatCurrency(transaction.amount)}</td>
-                              <td className="customer-table-cell">
-                                <span className={`promises-page-status-badge ${getStatusColor(transaction.status)}`}>
-                                  {getStatusIcon(transaction.status)}
-                                  {transaction.status}
-                                </span>
-                              </td>
-                              <td className="customer-table-cell">
-                                <div className="transaction-date">{formatDate(transaction.createdAt)}</div>
-                              </td>
-                              <td className="customer-table-cell">{transaction.mpesaReceiptNumber || 'N/A'}</td>
-                            </tr>
-                          ))
-                        ) : (
-                          <tr>
-                            <td colSpan="7" className="no-data-cell"></td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+      {/* Stats Cards - Promises */}
+      {selectedReportType === 'promises' && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Total Promises</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatNumber(promisesReport.summary.totalPromises)}</p>
+                </div>
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <Calendar size={14} className="text-white" />
+                </div>
+              </div>
+              <p className="text-[8px] text-ncb-text">Amount: {formatCurrency(promisesReport.summary.totalAmount)}</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Fulfillment Rate</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{promisesReport.summary.fulfillmentRate?.toFixed(1) || 0}%</p>
+                </div>
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <CheckCircle size={14} className="text-white" />
+                </div>
+              </div>
+              <p className="text-[8px] text-ncb-text">Fulfilled: {formatNumber(promisesReport.summary.fulfilledCount)} | Broken: {formatNumber(promisesReport.summary.brokenCount)}</p>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg border border-gray-200 shadow-sm">
+            <div className="p-3">
+              <div className="flex items-start justify-between mb-2">
+                <div>
+                  <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Pending Promises</p>
+                  <p className="text-base font-bold text-ncb-heading mt-0.5">{formatNumber(promisesReport.summary.pendingCount)}</p>
+                </div>
+                <div className="p-1.5 rounded-lg bg-gradient-to-r from-ncb-heading to-ncb-heading-dark">
+                  <Clock size={14} className="text-white" />
+                </div>
+              </div>
+              <p className="text-[8px] text-ncb-text">Amount: {formatCurrency(promisesReport.summary.totalAmount * (promisesReport.summary.pendingCount / promisesReport.summary.totalPromises || 0))}</p>
+            </div>
+          </div>
+        </div>
+      )}
 
-                {/* Promises Table */}
-                {selectedReportType === 'promises' && (
-                  <div className="table-container-wrapper">
-                    <table className="reports-table">
-                      <thead>
-                        <tr>
-                          <th className="customer-table-header-cell">Customer</th>
-                          <th className="customer-table-header-cell">Phone</th>
-                          <th className="customer-table-header-cell">Promise Amount</th>
-                          <th className="customer-table-header-cell">Promise Date</th>
-                          <th className="customer-table-header-cell">Status</th>
-                          <th className="customer-table-header-cell">Created By</th>
-                          <th className="customer-table-header-cell">Created At</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {promisesReport.data && promisesReport.data.length > 0 ? (
-                          promisesReport.data.map((promise) => {
-                            const { date, time } = formatDateTime(promise.promiseDate);
-                            return (
-                              <tr key={promise._id} className="customer-table-row">
-                                <td className="customer-table-cell">
-                                  <div className="customer-name-text">{promise.customerId?.name || promise.customerName}</div>
-                                </td>
-                                <td className="customer-table-cell">{promise.phoneNumber}</td>
-                                <td className="customer-table-cell amount-cell">{formatCurrency(promise.promiseAmount)}</td>
-                                <td className="customer-table-cell">
-                                  <div style={{ fontSize: '0.75rem', fontWeight: 600, color: '#2c3e50' }}>{date}</div>
-                                  <div style={{ fontSize: '0.625rem', color: '#666' }}>{time}</div>
-                                </td>
-                                <td className="customer-table-cell">
-                                  <span className={`promises-page-status-badge ${getStatusColor(promise.status)}`}>
-                                    {getStatusIcon(promise.status)}
-                                    {promise.status}
-                                  </span>
-                                </td>
-                                <td className="customer-table-cell">{promise.createdByName}</td>
-                                <td className="customer-table-cell">{formatDate(promise.createdAt)}</td>
-                              </tr>
-                            );
-                          })
-                        ) : (
-                          <tr>
-                            <td colSpan="8" className="no-data-cell"></td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+      {/* Data Table */}
+      <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+        <div className="px-4 py-2 border-b border-gray-200 bg-gray-50">
+          <h3 className="text-xs font-semibold text-ncb-heading">
+            {selectedReportType === 'customers' && `Customers Report (${customersReport.data?.length || 0})`}
+            {selectedReportType === 'transactions' && `Transactions Report (${transactionsReport.data?.length || 0})`}
+            {selectedReportType === 'promises' && `Promises Report (${promisesReport.data?.length || 0})`}
+          </h3>
+        </div>
 
-                {/* Empty State (fallback) */}
-                {!loading && !hasData() && (
-                  <div className="table-empty-state">
-                    <div className="empty-icon">
-                      {getReportTypeIcon(selectedReportType)}
-                    </div>
-                    <div className={`empty-title ${getRoleTextColor()}`}>
-                      No Data Found
-                    </div>
-                    <div className="empty-subtitle">
-                      No records available for the selected time period.
-                      {selectedTimeRange === 'custom' && ' Try adjusting your date range.'}
-                    </div>
-                  </div>
-                )}
-              </>
+        {!hasData() ? (
+          <div className="text-center py-12">
+            <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-gray-50 flex items-center justify-center">
+              <FileText size={24} className="text-ncb-text" />
+            </div>
+            <p className="text-xs font-medium text-ncb-heading mb-1">No Data Found</p>
+            <p className="text-[10px] text-ncb-text">
+              No records available for the selected time period.
+              {selectedTimeRange === 'custom' && ' Try adjusting your date range.'}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            {/* Customers Table */}
+            {selectedReportType === 'customers' && (
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Customer Name</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Phone Number</th>
+                    <th className="px-3 py-2 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Loan Balance</th>
+                    <th className="px-3 py-2 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Arrears</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Last Payment</th>
+                    <th className="px-3 py-2 text-center text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {customersReport.data?.map((customer) => (
+                    <tr key={customer.id} className="hover:bg-gray-50 transition-colors">
+                      <td className="px-3 py-2">
+                        <p className="text-[10px] font-medium text-ncb-heading">{customer.name}</p>
+                        <p className="text-[8px] text-ncb-text">{customer.loanType || 'Standard Loan'}</p>
+                      </td>
+                      <td className="px-3 py-2 text-[10px] text-ncb-text">{customer.phoneNumber}</td>
+                      <td className="px-3 py-2 text-right text-[10px] font-semibold text-ncb-heading">{formatCurrency(customer.loanBalance)}</td>
+                      <td className="px-3 py-2 text-right text-[10px] font-semibold text-red-600">{formatCurrency(customer.arrears)}</td>
+                      <td className="px-3 py-2 text-[10px] text-ncb-text">{customer.lastPaymentDate ? formatDateDMY(customer.lastPaymentDate) : 'No payments'}</td>
+                      <td className="px-3 py-2 text-center">
+                        <span className={`inline-flex px-2 py-0.5 rounded-full text-[8px] font-medium ${customer.isActive ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                          {customer.isActive ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+
+            {/* Transactions Table */}
+            {selectedReportType === 'transactions' && (
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Transaction ID</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Customer</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Phone</th>
+                    <th className="px-3 py-2 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Amount</th>
+                    <th className="px-3 py-2 text-center text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {transactionsReport.data?.map((transaction) => {
+                    const statusConfig = getStatusConfig(transaction.status);
+                    const StatusIcon = statusConfig.icon;
+                    const { date, time } = formatDateTimeDMY(transaction.createdAt);
+                    return (
+                      <tr key={transaction.id} className="hover:bg-gray-50 transition-colors">
+                        <td className="px-3 py-2 text-[10px] font-mono text-ncb-text">{transaction.transactionId?.slice(-12)}</td>
+                        <td className="px-3 py-2 text-[10px] font-medium text-ncb-heading">{transaction.customerName}</td>
+                        <td className="px-3 py-2 text-[10px] text-ncb-text">{transaction.phoneNumber}</td>
+                        <td className="px-3 py-2 text-right text-[10px] font-semibold text-ncb-heading">{formatCurrency(transaction.amount)}</td>
+                        <td className="px-3 py-2 text-center">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-medium ${statusConfig.bg} ${statusConfig.color} border ${statusConfig.border}`}>
+                            <StatusIcon size={8} />
+                            {transaction.status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-[10px] text-ncb-text">{date} {time}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+
+            {/* Promises Table */}
+            {selectedReportType === 'promises' && (
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Customer</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Phone</th>
+                    <th className="px-3 py-2 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Amount</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Promise Date</th>
+                    <th className="px-3 py-2 text-center text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Created By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-200">
+                  {promisesReport.data?.map((promise) => {
+                    const statusConfig = getStatusConfig(promise.status);
+                    const StatusIcon = statusConfig.icon;
+                    const { date, time } = formatDateTimeDMY(promise.promiseDate);
+                    return (
+                      <tr key={promise.id} className="hover:bg-gray-50 transition-colors">
+                        <td className="px-3 py-2 text-[10px] font-medium text-ncb-heading">{promise.customerName}</td>
+                        <td className="px-3 py-2 text-[10px] text-ncb-text">{promise.phoneNumber}</td>
+                        <td className="px-3 py-2 text-right text-[10px] font-semibold text-ncb-heading">{formatCurrency(promise.promiseAmount)}</td>
+                        <td className="px-3 py-2 text-[10px] text-ncb-text">{date} {time}</td>
+                        <td className="px-3 py-2 text-center">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-medium ${statusConfig.bg} ${statusConfig.color} border ${statusConfig.border}`}>
+                            <StatusIcon size={8} />
+                            {promise.status}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-[10px] text-ncb-text">{promise.createdByName}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             )}
           </div>
-        </Box>
+        )}
+      </div>
 
-        {/* Export Dialog */}
-        <Dialog 
-          open={showExportDialog} 
-          onClose={() => setShowExportDialog(false)} 
-          maxWidth="xs" 
-          fullWidth
-          PaperProps={{
-            sx: {
-              borderRadius: '0.5rem',
-              fontFamily: "'Century Gothic', sans-serif"
-            }
-          }}
-        >
-          <DialogTitle sx={{ 
-            fontFamily: "'Century Gothic', sans-serif",
-            fontSize: '0.875rem',
-            fontWeight: 700,
-            color: '#2c3e50',
-            borderBottom: '1px solid rgba(0,0,0,0.08)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
-            Export Report
-            <button
-              onClick={() => setShowExportDialog(false)}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                padding: '4px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <Close sx={{ fontSize: 18, color: '#666' }} />
-            </button>
-          </DialogTitle>
-          <DialogContent sx={{ pt: 2, pb: 1 }}>
-            <div style={{ fontSize: '0.75rem', color: '#666', marginBottom: '1rem', fontFamily: "'Century Gothic', sans-serif" }}>
-              Choose export format:
+      {/* Export Dialog */}
+      {showExportDialog && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowExportDialog(false)}>
+          <div className="bg-white rounded-lg max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+            <div className="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-ncb-heading">Export Report</h3>
+              <button onClick={() => setShowExportDialog(false)} className="p-1 rounded hover:bg-gray-100 transition-colors">
+                <X size={16} className="text-ncb-text" />
+              </button>
             </div>
-            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'center', mb: 1 }}>
-              <button
-                className={`export-format-btn ${getRolePrimaryClass()}`}
-                onClick={() => exportReport('xlsx')}
-                disabled={exportLoading}
-              >
-                <TableChart sx={{ fontSize: 20 }} />
-                Excel (.xlsx)
-              </button>
-              <button
-                className={`export-format-btn ${getRolePrimaryClass()}`}
-                onClick={() => exportReport('csv')}
-                disabled={exportLoading}
-              >
-                <TableChart sx={{ fontSize: 20 }} />
-                CSV (.csv)
-              </button>
-            </Box>
-            {exportLoading && (
-              <Box sx={{ mt: 2 }}>
-                <LinearProgress sx={{
-                  height: 2,
-                  '& .MuiLinearProgress-bar': {
-                    backgroundColor: '#5c4730'
-                  }
-                }} />
-                <div style={{ 
-                  fontSize: '0.625rem', 
-                  color: '#666',
-                  textAlign: 'center',
-                  marginTop: '0.5rem',
-                  fontFamily: "'Century Gothic', sans-serif"
-                }}>
-                  Generating export...
+            <div className="p-4">
+              <p className="text-[10px] text-ncb-text mb-3">Choose export format:</p>
+              <div className="flex flex-col gap-3">
+                <button
+                  onClick={handleExportExcel}
+                  disabled={exportLoading}
+                  className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-green-600 rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
+                >
+                  <FileSpreadsheet size={14} />
+                  Excel (.xlsx) - Multiple sheets
+                </button>
+                <button
+                  onClick={handleExportPDF}
+                  disabled={exportLoading}
+                  className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-red-600 rounded-md hover:bg-red-700 transition-colors disabled:opacity-50"
+                >
+                  <FileText size={14} />
+                  PDF (.pdf) - Professional report
+                </button>
+                <button
+                  onClick={handleExportImage}
+                  disabled={exportLoading}
+                  className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-ncb-blue rounded-md hover:bg-ncb-blue-light transition-colors disabled:opacity-50"
+                >
+                  <Image size={14} />
+                  PNG Image - Screenshot
+                </button>
+              </div>
+              {exportLoading && (
+                <div className="mt-3 text-center">
+                  <div className="w-4 h-4 border-2 border-ncb-blue border-t-transparent rounded-full animate-spin mx-auto mb-1"></div>
+                  <p className="text-[8px] text-ncb-text">Generating export...</p>
                 </div>
-              </Box>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ p: 2, borderTop: '1px solid rgba(0,0,0,0.08)' }}>
-            <button
-              className="customer-secondary-dialog-btn"
-              onClick={() => setShowExportDialog(false)}
-              disabled={exportLoading}
-            >
-              Cancel
-            </button>
-          </DialogActions>
-        </Dialog>
-      </Box>
-    </LayoutWrapper>
+              )}
+            </div>
+            <div className="px-4 py-2 border-t border-gray-200">
+              <button
+                onClick={() => setShowExportDialog(false)}
+                disabled={exportLoading}
+                className="w-full px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
-};
-
-// Helper functions
-const formatDate = (dateString) => {
-        if (!dateString) return 'N/A';
-        try {
-            const date = new Date(dateString);
-            if (isNaN(date.getTime())) {
-                return 'Invalid date';
-            }
-            const localDate = new Date(date.getTime() + (3 * 60 * 60 * 1000));
-            return localDate.toLocaleDateString('en-KE', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                timeZone: 'Africa/Nairobi'
-            });
-        } catch (error) {
-            return 'N/A';
-        }
-    };
-
-    const formatDateTime = (dateString) => {
-        if (!dateString) return { date: 'N/A', time: '', full: 'N/A' };
-        try {
-            const date = new Date(dateString);
-            if (isNaN(date.getTime())) {
-                return { date: 'Invalid date', time: '', full: 'Invalid date' };
-            }
-
-            // Add 3 hours for East African Time (UTC+3)
-            const localDate = new Date(date.getTime() + (3 * 60 * 60 * 1000));
-
-            const dateDisplay = localDate.toLocaleDateString('en-KE', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                timeZone: 'Africa/Nairobi'
-            });
-
-            const timeDisplay = localDate.toLocaleTimeString('en-KE', {
-                hour: '2-digit',
-                minute: '2-digit',
-                hour12: true,
-                timeZone: 'Africa/Nairobi'
-            });
-
-            return {
-                date: dateDisplay,
-                time: timeDisplay,
-                full: `${dateDisplay} ${timeDisplay}`
-            };
-        } catch (error) {
-            return { date: 'N/A', time: '', full: 'N/A' };
-        }
-    };
-
-const getStatusColor = (status) => {
-  const statusMap = {
-    'SUCCESS': 'success',
-    'PENDING': 'warning',
-    'FAILED': 'error',
-    'CANCELLED': 'default',
-    'EXPIRED': 'default',
-    'FULFILLED': 'success',
-    'BROKEN': 'error',
-    'RESCHEDULED': 'info'
-  };
-  return statusMap[status] || 'default';
-};
-
-const getStatusIcon = (status) => {
-  switch (status) {
-    case 'SUCCESS':
-    case 'FULFILLED':
-      return <CheckCircle sx={{ fontSize: 12 }} />;
-    case 'FAILED':
-    case 'BROKEN':
-      return <Cancel sx={{ fontSize: 12 }} />;
-    case 'PENDING':
-      return <AccessTime sx={{ fontSize: 12 }} />;
-    case 'RESCHEDULED':
-      return <Warning sx={{ fontSize: 12 }} />;
-    default:
-      return <Warning sx={{ fontSize: 12 }} />;
-  }
 };
 
 export default ReportsPage;

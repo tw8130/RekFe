@@ -15,8 +15,9 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
   const buttonRef = useRef(null);
   const searchTimeoutRef = useRef(null);
 
-  // Derived variables
+  // Pages that should show search bar
   const isCustomersPage = location.pathname === '/customers';
+  const isTransactionsPage = location.pathname === '/transactions';
 
   useEffect(() => {
     const currentUser = authService.getCurrentUser();
@@ -31,12 +32,12 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
     setLocalSearch(searchValue);
   }, [searchValue]);
 
-  // Clear search when navigating away from customers page
+  // Clear search when navigating away from searchable pages
   useEffect(() => {
-    if (!isCustomersPage && onSearch) {
+    if (!isCustomersPage && !isTransactionsPage && onSearch) {
       onSearch('');
     }
-  }, [isCustomersPage, onSearch]);
+  }, [isCustomersPage, isTransactionsPage, onSearch]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -114,7 +115,14 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
     return user?.role || 'User';
   };
 
+  const getSearchPlaceholder = () => {
+    if (isCustomersPage) return 'Search customers...';
+    if (isTransactionsPage) return 'Search transactions...';
+    return 'Search...';
+  };
+
   const pageTitle = getPageTitle();
+  const showSearchBar = isCustomersPage || isTransactionsPage;
 
   return (
     <nav 
@@ -122,7 +130,7 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
         sidebarCollapsed ? 'left-[52px]' : 'left-[200px]'
       }`}
     >
-      <div className="h-full px-6 flex items-center justify-between">
+      <div className="h-full px-4 flex items-center justify-between">
         {/* Left Section - Page Title */}
         <div className="flex items-center gap-4">
           <button
@@ -134,19 +142,19 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          <h1 className="text-xl font-semibold text-ncb-heading">{pageTitle}</h1>
+          <h1 className="text-xl mt-3 font-semibold text-ncb-heading">{pageTitle}</h1>
         </div>
 
         {/* Right Section - Search, Notifications and User Menu */}
         <div className="flex items-center gap-4">
-          {/* Search Bar - Only on Customers Page, Icon on the right */}
-          {isCustomersPage && (
+          {/* Search Bar - Shows on Customers and Transactions pages */}
+          {showSearchBar && (
             <div className="relative">
               <input
                 type="text"
                 value={localSearch}
                 onChange={handleSearchChange}
-                placeholder="Search customers..."
+                placeholder={getSearchPlaceholder()}
                 className="w-64 pl-4 pr-9 py-1.5 text-sm text-ncb-heading bg-ncb-white border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-ncb-blue focus:border-transparent transition-all duration-200"
               />
               <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-ncb-text" />

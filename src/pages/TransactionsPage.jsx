@@ -353,11 +353,11 @@ const TransactionsPage = () => {
   }
 
   return (
-    <div className="px-6 py-4 space-y-5">
+    <div className="px-3 py-1 space-y-3">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-ncb-heading">
+          <h1 className="text-base font-bold mb-2 text-ncb-heading">
             {isSupervisor || isAdmin ? 'Transaction Management' : 'My Transactions'}
           </h1>
           <p className="text-xs text-ncb-text mt-0.5">

@@ -1,4 +1,3 @@
-// src/App.jsx
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
@@ -52,7 +51,7 @@ const AuthChecker = ({ children }) => {
 };
 
 // Main Layout component used by ALL protected pages
-const MainLayout = ({ children }) => {
+const MainLayoutComponent = ({ children }) => {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchValue, setSearchValue] = useState('');
 
@@ -65,9 +64,14 @@ const MainLayout = ({ children }) => {
   };
 
   // Clone children and pass search props to them
-  const childrenWithProps = React.cloneElement(children, {
-    onSearch: handleSearch,
-    searchValue: searchValue
+  const childrenWithProps = React.Children.map(children, child => {
+    if (React.isValidElement(child)) {
+      return React.cloneElement(child, {
+        onSearch: handleSearch,
+        searchValue: searchValue
+      });
+    }
+    return child;
   });
 
   return (
@@ -110,7 +114,7 @@ const ProtectedRoute = ({ children, requireSupervisor = false, requireAdmin = fa
     return <Navigate to="/dashboard" replace />;
   }
 
-  return <MainLayout>{children}</MainLayout>;
+  return <MainLayoutComponent>{children}</MainLayoutComponent>;
 };
 
 // Helper function to get default route based on user role
@@ -152,8 +156,6 @@ function App() {
               </ProtectedRoute>
             }
           />
-
-          // In your App.jsx, update the Reports route:
 
           {/* Other protected routes */}
           <Route
@@ -199,7 +201,7 @@ function App() {
           <Route
             path="/reports"
             element={
-              <ProtectedRoute> {/* Remove requireSupervisor={true} */}
+              <ProtectedRoute>
                 <ReportsPage />
               </ProtectedRoute>
             }

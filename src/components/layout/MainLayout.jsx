@@ -1,3 +1,4 @@
+// src/components/layout/MainLayout.jsx
 import React, { useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
@@ -16,8 +17,9 @@ const MainLayout = () => {
     setSearchValue(value);
   };
 
-  // Check if we're on customers page to pass search prop
+  // Check if we're on pages that need search
   const isCustomersPage = location.pathname === '/customers';
+  const isTransactionsPage = location.pathname === '/transactions';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -25,7 +27,7 @@ const MainLayout = () => {
       <Navbar 
         onMenuToggle={handleMenuToggle} 
         sidebarCollapsed={sidebarCollapsed}
-        onSearch={isCustomersPage ? handleSearch : undefined}
+        onSearch={isCustomersPage || isTransactionsPage ? handleSearch : undefined}
         searchValue={searchValue}
       />
       
@@ -35,22 +37,10 @@ const MainLayout = () => {
           sidebarCollapsed ? 'pl-[52px]' : 'pl-[200px]'
         }`}
       >
-        {/* Pass search props to CustomerPage via context or directly */}
-        {isCustomersPage ? (
-          <CustomerPageWrapper searchValue={searchValue} onSearch={handleSearch} />
-        ) : (
-          <Outlet />
-        )}
+        <Outlet context={{ searchValue, setSearchValue: handleSearch }} />
       </main>
     </div>
   );
-};
-
-// Wrapper component to pass search props to CustomerPage
-const CustomerPageWrapper = ({ searchValue, onSearch }) => {
-  // We'll use a different approach - import CustomerPage and pass props
-  // For now, let's use the outlet context approach
-  return <Outlet context={{ searchValue, setSearchValue: onSearch }} />;
 };
 
 export default MainLayout;

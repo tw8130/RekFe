@@ -71,16 +71,16 @@ const CustomerTable = ({ customers, loading, isSupervisor, isAdmin }) => {
       <table className="w-full">
         <thead className="bg-gray-50 border-b border-gray-200">
           <tr>
-            <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Customer</th>
-            <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Contact</th>
-            <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Account No.</th>
+            <th className="px-3 py-1.5 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Customer</th>
+            <th className="px-3 py-1.5 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Contact</th>
+            <th className="px-3 py-1.5 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Account No.</th>
             {showAssignedColumn && (
-              <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Assigned Officer</th>
+              <th className="px-3 py-1.5 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Assigned Officer</th>
             )}
-            <th className="px-4 py-2 text-right text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Loan Balance</th>
-            <th className="px-4 py-2 text-right text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Arrears</th>
-            <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Last Payment</th>
-            <th className="px-4 py-2 text-center text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
+            <th className="px-3 py-1.5 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Loan Balance</th>
+            <th className="px-3 py-1.5 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Arrears</th>
+            <th className="px-3 py-1.5 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Last Payment</th>
+            <th className="px-3 py-1.5 text-center text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-gray-200">
@@ -97,53 +97,53 @@ const CustomerTable = ({ customers, loading, isSupervisor, isAdmin }) => {
               <tr 
                 key={customer._id || customer.id} 
                 onClick={() => handleRowClick(customer._id || customer.id)}
-                className="hover:bg-gray-50 transition-colors cursor-pointer"
+                className="hover:bg-gray-50 transition-colors cursor-pointer group"
               >
-                <td className="px-4 py-2.5">
-                  <p className="text-xs font-medium text-ncb-heading">{customer.name || 'Unnamed'}</p>
+                <td className="px-3 py-1.5">
+                  <p className="text-[10px] font-medium text-ncb-heading">{customer.name || 'Unnamed'}</p>
                 </td>
-                <td className="px-4 py-2.5">
-                  <p className="text-xs text-ncb-text">{customer.phoneNumber || 'N/A'}</p>
+                <td className="px-3 py-1.5">
+                  <p className="text-[10px] text-ncb-text">{customer.phoneNumber || 'N/A'}</p>
                 </td>
-                <td className="px-4 py-2.5">
-                  <p className="text-xs text-ncb-text">{accountNumber}</p>
+                <td className="px-3 py-1.5">
+                  <p className="text-[10px] text-ncb-text">{accountNumber}</p>
                 </td>
                 {showAssignedColumn && (
-                  <td className="px-4 py-2.5">
+                  <td className="px-3 py-1.5">
                     {officerInfo ? (
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-ncb-heading/10 flex items-center justify-center">
-                          <span className="text-[11px] font-semibold text-ncb-heading">
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-5 h-5 rounded-full bg-ncb-heading/10 flex items-center justify-center">
+                          <span className="text-[9px] font-semibold text-ncb-heading">
                             {officerInfo.name.charAt(0).toUpperCase()}
                           </span>
                         </div>
                         <div>
-                          <p className="text-xs font-medium text-ncb-heading">{officerInfo.name}</p>
+                          <p className="text-[10px] font-medium text-ncb-heading">{officerInfo.name}</p>
                           <p className="text-[9px] text-ncb-text capitalize">{officerInfo.role}</p>
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
-                          <User size={12} className="text-ncb-text" />
+                      <div className="flex items-center gap-1.5">
+                        <div className="w-5 h-5 rounded-full bg-gray-100 flex items-center justify-center">
+                          <User size={10} className="text-ncb-text" />
                         </div>
-                        <span className="text-xs text-ncb-text-light italic">Unassigned</span>
+                        <span className="text-[10px] text-ncb-text-light italic">Unassigned</span>
                       </div>
                     )}
                   </td>
                 )}
-                <td className="px-4 py-2.5 text-right">
-                  <span className="text-xs font-semibold text-ncb-heading">{formatCurrency(customer.loanBalance)}</span>
+                <td className="px-3 py-1.5 text-right">
+                  <span className="text-[10px] font-semibold text-ncb-heading">{formatCurrency(customer.loanBalance)}</span>
                 </td>
-                <td className="px-4 py-2.5 text-right">
-                  <span className={`text-xs font-semibold ${arrearsColor}`}>{formatCurrency(customer.arrears)}</span>
+                <td className="px-3 py-1.5 text-right">
+                  <span className={`text-[10px] font-semibold ${arrearsColor}`}>{formatCurrency(customer.arrears)}</span>
                 </td>
-                <td className="px-4 py-2.5">
-                  <span className="text-xs text-ncb-text">{formatDate(customer.lastPaymentDate)}</span>
+                <td className="px-3 py-1.5">
+                  <span className="text-[10px] text-ncb-text">{formatDate(customer.lastPaymentDate)}</span>
                 </td>
-                <td className="px-4 py-2.5 text-center">
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-medium ${isInArrears ? 'bg-error/10 text-error' : 'bg-success/10 text-success'}`}>
-                    {isInArrears ? 'In Arrears' : 'Current'}
+                <td className="px-3 py-1.5 text-center">
+                  <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-medium ${isInArrears ? 'bg-error/10 text-error' : 'bg-success/10 text-success'}`}>
+                    {isInArrears ? 'Arrears' : 'Current'}
                   </span>
                 </td>
               </tr>
