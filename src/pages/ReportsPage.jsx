@@ -1,3 +1,4 @@
+// src/pages/ReportsPage.jsx
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -22,6 +23,7 @@ import {
 import authService from '../services/auth.service';
 import { authAxios } from '../services/api';
 import reportExportService from '../services/reportExportService';
+import chartExportService from '../services/chartExportService';
 
 const ReportsPage = ({ onSearch, searchValue = '' }) => {
   const navigate = useNavigate();
@@ -150,7 +152,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
   const getDateRange = () => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    
+
     let startDate = new Date(today);
     let endDate = new Date(today);
     endDate.setHours(23, 59, 59, 999);
@@ -216,7 +218,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
       }
 
       const response = await authAxios.get(endpoint, { params });
-      
+
       if (response.data.success) {
         const reportData = response.data.data;
         setCustomersReport({
@@ -238,10 +240,10 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
 
   const fetchTransactionsReport = async (dateRange, userInfo) => {
     try {
-      const response = await authAxios.get('/reports/transactions', { 
+      const response = await authAxios.get('/reports/transactions', {
         params: { startDate: dateRange.startDateTime, endDate: dateRange.endDateTime }
       });
-      
+
       if (response.data.success) {
         const reportData = response.data.data;
         setTransactionsReport({
@@ -264,10 +266,10 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
 
   const fetchPromisesReport = async (dateRange, userInfo) => {
     try {
-      const response = await authAxios.get('/reports/promises', { 
+      const response = await authAxios.get('/reports/promises', {
         params: { startDate: dateRange.startDateTime, endDate: dateRange.endDateTime }
       });
-      
+
       if (response.data.success) {
         const reportData = response.data.data;
         setPromisesReport({
@@ -311,7 +313,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
     const totalRecords = items.length;
     const averageValue = totalRecords > 0 ? totalAmount / totalRecords : 0;
     const successRate = totalRecords > 0 ? (successCount / totalRecords) * 100 : 0;
-    
+
     // Calculate highest and lowest
     let highestValue = 0;
     let lowestValue = Infinity;
@@ -320,7 +322,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
       if (selectedReportType === 'customers') val = parseFloat(item.loanBalance || 0);
       else if (selectedReportType === 'transactions') val = parseFloat(item.amount || 0);
       else if (selectedReportType === 'promises') val = parseFloat(item.promiseAmount || 0);
-      
+
       if (val > highestValue) highestValue = val;
       if (val < lowestValue && val > 0) lowestValue = val;
     });
@@ -364,6 +366,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
     };
   };
 
+
   // Excel Export
   const handleExportExcel = () => {
     try {
@@ -371,11 +374,15 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
       const userInfo = getUserInfo();
       const dateRange = getDateRange();
       const exportData = prepareExportData();
-      
+
+      // Add additional metrics for better reporting
+      exportData.metrics = prepareMetrics();
+      exportData.successRate = calculateSuccessRate();
+
       reportExportService.generateExcelReport(
         exportData,
         selectedReportType,
-        userInfo.username,
+        userInfo.username || userInfo.name || 'Officer',
         { startDate: dateRange.startDate, endDate: dateRange.endDate }
       );
       setShowExportDialog(false);
@@ -395,11 +402,14 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
       const userInfo = getUserInfo();
       const dateRange = getDateRange();
       const exportData = prepareExportData();
-      
+
+      exportData.metrics = prepareMetrics();
+      exportData.successRate = calculateSuccessRate();
+
       reportExportService.generatePDFReport(
         exportData,
         selectedReportType,
-        userInfo.username,
+        userInfo.username || userInfo.name || 'Officer',
         { startDate: dateRange.startDate, endDate: dateRange.endDate }
       );
       setShowExportDialog(false);
@@ -412,16 +422,71 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
     }
   };
 
+  // Helper function to calculate success rate
+  const calculateSuccessRate = () => {
+    if (selectedReportType === 'transactions') {
+      const total = transactionsReport.summary.totalTransactions;
+      const successful = transactionsReport.summary.successfulCount;
+      return total > 0 ? (successful / total) * 100 : 0;
+    } else if (selectedReportType === 'promises') {
+      return promisesReport.summary.fulfillmentRate || 0;
+    } else if (selectedReportType === 'customers') {
+      const active = customersReport.summary.activeCustomers;
+      const total = customersReport.summary.totalCustomers;
+      return total > 0 ? (active / total) * 100 : 0;
+    }
+    return 0;
+  };
+
+  // Helper function to prepare metrics
+  const prepareMetrics = () => {
+    const metrics = [];
+
+    if (selectedReportType === 'customers') {
+      metrics.push(
+        { label: 'Total Customers', value: customersReport.summary.totalCustomers, target: '50', status: customersReport.summary.totalCustomers >= 50 },
+        { label: 'Active Customers', value: customersReport.summary.activeCustomers, target: '40', status: customersReport.summary.activeCustomers >= 40 },
+        { label: 'In Arrears', value: customersReport.summary.inArrears, target: '5', status: customersReport.summary.inArrears <= 5 },
+        { label: 'Loan Portfolio', value: formatCurrency(customersReport.summary.totalLoanPortfolio), target: 'KES 10,000,000', status: customersReport.summary.totalLoanPortfolio >= 10000000 }
+      );
+    } else if (selectedReportType === 'transactions') {
+      const successRate = (transactionsReport.summary.successfulCount / transactionsReport.summary.totalTransactions) * 100 || 0;
+      metrics.push(
+        { label: 'Total Transactions', value: transactionsReport.summary.totalTransactions, target: '100', status: transactionsReport.summary.totalTransactions >= 100 },
+        { label: 'Successful', value: transactionsReport.summary.successfulCount, target: '80', status: transactionsReport.summary.successfulCount >= 80 },
+        { label: 'Failed', value: transactionsReport.summary.failedCount, target: '10', status: transactionsReport.summary.failedCount <= 10 },
+        { label: 'Success Rate', value: `${successRate.toFixed(1)}%`, target: '80%', status: successRate >= 80 }
+      );
+    } else if (selectedReportType === 'promises') {
+      metrics.push(
+        { label: 'Total Promises', value: promisesReport.summary.totalPromises, target: '50', status: promisesReport.summary.totalPromises >= 50 },
+        { label: 'Fulfilled', value: promisesReport.summary.fulfilledCount, target: '40', status: promisesReport.summary.fulfilledCount >= 40 },
+        { label: 'Broken', value: promisesReport.summary.brokenCount, target: '5', status: promisesReport.summary.brokenCount <= 5 },
+        { label: 'Fulfillment Rate', value: `${promisesReport.summary.fulfillmentRate?.toFixed(1) || 0}%`, target: '80%', status: (promisesReport.summary.fulfillmentRate || 0) >= 80 }
+      );
+    }
+
+    return metrics;
+  };
+
   // Image Export
   const handleExportImage = async () => {
     try {
       setExportLoading(true);
       const userInfo = getUserInfo();
-      await reportExportService.generateImageReport(reportRef.current, userInfo.username, selectedReportType);
+      const dateRange = getDateRange();
+
+      // Generate chart-based PDF instead of screenshot
+      await chartExportService.generateChartPDF(
+        selectedReportType,
+        userInfo.username || userInfo.name || 'Officer',
+        { startDate: dateRange.startDate, endDate: dateRange.endDate }
+      );
+
       setShowExportDialog(false);
     } catch (error) {
-      console.error('Image export error:', error);
-      setError('Failed to generate image report');
+      console.error('Chart export error:', error);
+      setError('Failed to generate chart report');
       setTimeout(() => setError(null), 3000);
     } finally {
       setExportLoading(false);
@@ -510,11 +575,10 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
             <button
               key={type.id}
               onClick={() => setSelectedReportType(type.id)}
-              className={`flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-all duration-200 ${
-                selectedReportType === type.id
-                  ? 'bg-ncb-blue text-white shadow-sm'
-                  : 'bg-white text-ncb-text border border-gray-300 hover:bg-gray-50'
-              }`}
+              className={`flex items-center gap-2 px-4 py-2 text-xs font-medium rounded-md transition-all duration-200 ${selectedReportType === type.id
+                ? 'bg-ncb-blue text-white shadow-sm'
+                : 'bg-white text-ncb-text border border-gray-300 hover:bg-gray-50'
+                }`}
             >
               <Icon size={14} />
               {type.label}
@@ -538,11 +602,10 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
                 <button
                   key={range.id}
                   onClick={() => handleTimeRangeChange(range.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${
-                    selectedTimeRange === range.id
-                      ? 'bg-ncb-blue text-white'
-                      : 'bg-gray-100 text-ncb-text hover:bg-gray-200'
-                  }`}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-all duration-200 ${selectedTimeRange === range.id
+                    ? 'bg-ncb-blue text-white'
+                    : 'bg-gray-100 text-ncb-text hover:bg-gray-200'
+                    }`}
                 >
                   <Icon size={12} />
                   {range.label}
@@ -801,7 +864,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
                     const { date, time } = formatDateTimeDMY(transaction.createdAt);
                     return (
                       <tr key={transaction.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-3 py-2 text-[10px] font-mono text-ncb-text">{transaction.transactionId?.slice(-12)}</td>
+                        <td className="px-3 py-2 text-[10px] font-mono text-ncb-text">{transaction.transactionId}</td>
                         <td className="px-3 py-2 text-[10px] font-medium text-ncb-heading">{transaction.customerName}</td>
                         <td className="px-3 py-2 text-[10px] text-ncb-text">{transaction.phoneNumber}</td>
                         <td className="px-3 py-2 text-right text-[10px] font-semibold text-ncb-heading">{formatCurrency(transaction.amount)}</td>
@@ -879,7 +942,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
                   className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-green-600 rounded-md hover:bg-green-700 transition-colors disabled:opacity-50"
                 >
                   <FileSpreadsheet size={14} />
-                  Excel (.xlsx) - Multiple sheets
+                  Excel (.xlsx)
                 </button>
                 <button
                   onClick={handleExportPDF}
@@ -887,15 +950,7 @@ const ReportsPage = ({ onSearch, searchValue = '' }) => {
                   className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-red-600 rounded-md hover:bg-red-700 transition-colors disabled:opacity-50"
                 >
                   <FileText size={14} />
-                  PDF (.pdf) - Professional report
-                </button>
-                <button
-                  onClick={handleExportImage}
-                  disabled={exportLoading}
-                  className="flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-white bg-ncb-blue rounded-md hover:bg-ncb-blue-light transition-colors disabled:opacity-50"
-                >
-                  <Image size={14} />
-                  PNG Image - Screenshot
+                  PDF (.pdf)
                 </button>
               </div>
               {exportLoading && (

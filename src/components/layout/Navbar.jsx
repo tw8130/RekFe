@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ChevronDown, Bell, LogOut, Settings, User, Search } from 'lucide-react';
 import authService from '../../services/auth.service';
+import NotificationBell from '../common/NotificationBell';
 
 const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) => {
   const navigate = useNavigate();
@@ -32,7 +33,6 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
     setLocalSearch(searchValue);
   }, [searchValue]);
 
-  // Clear search when navigating away from searchable pages
   useEffect(() => {
     if (!isCustomersPage && !isTransactionsPage && onSearch) {
       onSearch('');
@@ -77,47 +77,53 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
 
   const getPageTitle = () => {
     const path = location.pathname;
-    if (path.includes('/admin/dashboard')) return 'Dashboard';
-    if (path.includes('/supervisor/dashboard')) return 'Dashboard';
-    if (path.includes('/dashboard')) return 'Dashboard';
-    if (path.includes('/customers')) return 'Customers';
-    if (path.includes('/payments')) return 'Payments';
-    if (path.includes('/transactions')) return 'Transactions';
-    if (path.includes('/promises')) return 'Promises';
-    if (path.includes('/reports')) return 'Reports';
-    if (path.includes('/settings')) return 'Settings';
-    return 'Dashboard';
+    if (path === '/supervisor') return 'Supervisor Dashboard';
+    if (path === '/supervisor/dashboard') return 'Supervisor Dashboard';
+    if (path === '/admin') return 'Admin Dashboard';
+    if (path === '/admin/dashboard') return 'Admin Dashboard';
+    if (path === '/dashboard') return 'Dashboard';
+    if (path === '/officers') return 'Officers Management';
+    if (path === '/customers') return 'Customers';
+    if (path === '/payments') return 'Payments';
+    if (path === '/transactions') return 'Transactions';
+    if (path === '/promises') return 'Payment Promises';
+    if (path === '/reports') return 'Reports';
+    if (path === '/settings') return 'Settings';
+    if (path === '/profile') return 'My Profile';
+    return 'Rekava';
   };
 
   const getUserInitial = () => {
+    if (user?.firstName) return user.firstName.charAt(0).toUpperCase();
     if (user?.name) return user.name.charAt(0).toUpperCase();
     if (user?.username) return user.username.charAt(0).toUpperCase();
     if (isSupervisor) return 'S';
     if (isAdmin) return 'A';
-    return 'U';
+    return 'O';
   };
 
   const getUserFullName = () => {
+    if (user?.firstName && user?.lastName) return `${user.firstName} ${user.lastName}`;
     if (user?.name) return user.name;
     if (user?.username) return user.username;
-    return 'User';
+    return 'Collections Officer';
   };
 
   const getUserEmail = () => {
     if (user?.email) return user.email;
-    return 'user@rekova.com';
+    return 'officer@rekava.com';
   };
 
   const getUserRole = () => {
     if (isSupervisor) return 'Supervisor';
     if (isAdmin) return 'Administrator';
     if (user?.role === 'officer' || user?.role === 'OFFICER') return 'Collections Officer';
-    return user?.role || 'User';
+    return user?.role || 'Officer';
   };
 
   const getSearchPlaceholder = () => {
-    if (isCustomersPage) return 'Search customers...';
-    if (isTransactionsPage) return 'Search transactions...';
+    if (isCustomersPage) return 'Search customers by name, phone, ID...';
+    if (isTransactionsPage) return 'Search transactions by ID, customer, amount...';
     return 'Search...';
   };
 
@@ -161,11 +167,8 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
             </div>
           )}
 
-          {/* Notification Bell */}
-          <button className="relative p-2 rounded-md hover:bg-ncb-lightbg transition-colors text-ncb-heading">
-            <Bell size={20} />
-            <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-error rounded-full"></span>
-          </button>
+          {/* Integrated Notification Bell Component */}
+          <NotificationBell />
 
           {/* User Menu */}
           <div className="relative">
@@ -174,7 +177,7 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
               onClick={() => setShowUserMenu(!showUserMenu)}
               className="flex items-center gap-2 p-1 rounded-lg hover:bg-ncb-lightbg transition-all duration-200 group"
             >
-              <div className="w-8 h-8 rounded-full bg-ncb-heading flex items-center justify-center text-white font-semibold text-sm">
+              <div className="w-8 h-8 rounded-full bg-gradient-to-r from-ncb-heading to-ncb-heading-dark flex items-center justify-center text-white font-semibold text-sm">
                 {getUserInitial()}
               </div>
               <ChevronDown className={`w-4 h-4 text-ncb-heading transition-transform duration-200 ${showUserMenu ? 'rotate-180' : ''}`} />
@@ -188,7 +191,7 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
               >
                 <div className="px-4 py-3 border-b border-ncb-divider">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-ncb-heading flex items-center justify-center text-white font-semibold text-base">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-r from-ncb-heading to-ncb-heading-dark flex items-center justify-center text-white font-semibold text-base">
                       {getUserInitial()}
                     </div>
                     <div className="flex-1">
@@ -212,7 +215,7 @@ const Navbar = ({ onMenuToggle, sidebarCollapsed, onSearch, searchValue = '' }) 
                     className="w-full px-4 py-2 text-left text-sm text-ncb-text hover:bg-ncb-lightbg hover:text-ncb-heading transition-colors flex items-center gap-3"
                   >
                     <User size={16} />
-                    Profile
+                    My Profile
                   </button>
 
                   <button

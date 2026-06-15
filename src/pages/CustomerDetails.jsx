@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+// src/pages/CustomerDetails.jsx
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
     ArrowLeft,
@@ -19,6 +20,8 @@ import {
 import authService from '../services/auth.service';
 import { authAxios } from '../services/api';
 import MPesaStkPopup from '../components/payments/MPesaStkPopup';
+import SuccessBanner from '../components/common/SuccessBanner';
+import PaymentMethodSelector from '../components/payments/PaymentMethodSelector';
 
 const CustomerDetails = () => {
     const { id } = useParams();
@@ -46,6 +49,12 @@ const CustomerDetails = () => {
         amount: '',
         useAlternativeNumber: false
     });
+
+    const [selectedPaymentMethod, setSelectedPaymentMethod] = useState('MPESA');
+    const [bankDetails, setBankDetails] = useState({
+        bankCode: '',
+        accountNumber: ''
+    });
     const [processingPayment, setProcessingPayment] = useState(false);
     const [paymentInitiated, setPaymentInitiated] = useState(false);
 
@@ -67,11 +76,27 @@ const CustomerDetails = () => {
         notes: ''
     });
 
+    const kenyanBanks = [
+        { code: '01', name: 'KCB Bank Kenya' },
+        { code: '02', name: 'Equity Bank' },
+        { code: '03', name: 'Co-operative Bank' },
+        { code: '04', name: 'Absa Bank Kenya' },
+        { code: '05', name: 'Stanbic Bank' },
+        { code: '06', name: 'Standard Chartered' },
+        { code: '07', name: 'NCBA Bank' },
+        { code: '08', name: 'Diamond Trust Bank (DTB)' },
+        { code: '09', name: 'I&M Bank' },
+        { code: '10', name: 'Family Bank' }
+    ];
+
     const [activeTab, setActiveTab] = useState('customers');
     const [searchParams] = useSearchParams();
 
     const [selectedTransaction, setSelectedTransaction] = useState(null);
     const [transactionModalOpen, setTransactionModalOpen] = useState(false);
+
+    const [showSuccessBanner, setShowSuccessBanner] = useState(false);
+    const [successMessage, setSuccessMessage] = useState('');
 
     useEffect(() => {
         const tabParam = searchParams.get('activeTab');
@@ -198,7 +223,6 @@ const CustomerDetails = () => {
         if (!id || id === 'undefined') return;
         try {
             setCommentsLoading(true);
-            // Use the correct endpoint from your backend
             const response = await authAxios.get(`/comments/customer/${id}`);
             if (response.data.success) {
                 const comments = response.data.data || [];
@@ -239,7 +263,6 @@ const CustomerDetails = () => {
             const user = authService.getCurrentUser();
             const currentUser = user?.name || user?.username || 'Agent';
 
-            // Create optimistic comment for immediate display
             const tempId = `temp_${Date.now()}`;
             const optimisticComment = {
                 id: tempId,
@@ -253,15 +276,12 @@ const CustomerDetails = () => {
             const commentText = newComment;
             setNewComment('');
 
-            // Use the correct endpoint and field name from your backend
-            // Your backend expects "text" field, not "comment"
             const response = await authAxios.post(`/comments/customer/${id}`, {
                 text: commentText.trim()
             });
 
             if (response.data.success) {
                 const savedComment = response.data.data;
-                // Replace optimistic comment with saved one
                 setCommentHistory(prev => prev.map(comment =>
                     comment.id === tempId ? {
                         id: savedComment.id,
@@ -271,7 +291,6 @@ const CustomerDetails = () => {
                     } : comment
                 ));
             } else {
-                // If save failed, show error but keep comment with indicator
                 setCommentHistory(prev => prev.map(comment =>
                     comment.id === tempId ? { ...comment, saveFailed: true } : comment
                 ));
@@ -383,17 +402,30 @@ const CustomerDetails = () => {
             if (response.data.success) {
                 setPromiseData({ promiseAmount: '', promiseDate: '', promiseType: 'FULL_PAYMENT', notes: '' });
                 setShowPromiseModal(false);
+
+                const amount = promiseData.promiseAmount;
+                const date = new Date(promiseData.promiseDate).toLocaleDateString('en-KE');
+                setSuccessMessage(`Promise created successfully - KES ${amount} due on ${date}`);
+                setShowSuccessBanner(true);
+
                 fetchCustomerPromises();
             }
         } catch (error) {
             console.error('Error creating promise:', error);
+            setError(error.response?.data?.message || 'Failed to create promise');
         }
     };
 
     const handleProcessPayment = () => {
         setShowPaymentModal(true);
         setPaymentInitiated(false);
-        setPaymentData(prev => ({ ...prev, alternativePhoneNumber: '', useAlternativeNumber: false }));
+        setPaymentData(prev => ({
+            ...prev,
+            alternativePhoneNumber: '',
+            useAlternativeNumber: false
+        }));
+        setSelectedPaymentMethod('MPESA');
+        setBankDetails({ bankCode: '', accountNumber: '' });
     };
 
     const handleExportStatement = async () => {
@@ -419,14 +451,28 @@ const CustomerDetails = () => {
 
     const handleSendPrompt = () => {
         const phoneToUse = paymentData.useAlternativeNumber ? paymentData.alternativePhoneNumber : paymentData.phoneNumber;
-        if (!phoneToUse || !paymentData.amount) {
-            setError('Please enter phone number and amount');
-            return;
+
+        if (selectedPaymentMethod === 'MPESA') {
+            if (!phoneToUse || !paymentData.amount) {
+                setError('Please enter phone number and amount');
+                return;
+            }
+            if (phoneToUse.length !== 12 || !phoneToUse.startsWith('254')) {
+                setError('Please enter a valid Kenyan phone number (254XXXXXXXXX)');
+                return;
+            }
+        } else if (selectedPaymentMethod === 'PESALINK') {
+            if (!bankDetails.bankCode || !bankDetails.accountNumber || !paymentData.amount) {
+                setError('Please enter bank details and amount');
+                return;
+            }
+        } else if (selectedPaymentMethod === 'CASH') {
+            if (!paymentData.amount) {
+                setError('Please enter amount');
+                return;
+            }
         }
-        if (phoneToUse.length !== 12 || !phoneToUse.startsWith('254')) {
-            setError('Please enter a valid Kenyan phone number (254XXXXXXXXX)');
-            return;
-        }
+
         setShowConfirmationModal(true);
     };
 
@@ -435,38 +481,69 @@ const CustomerDetails = () => {
             setProcessingPayment(true);
             setPaymentInitiated(true);
             setShowConfirmationModal(false);
+
             const user = authService.getCurrentUser();
             const phoneToUse = paymentData.useAlternativeNumber ? paymentData.alternativePhoneNumber : paymentData.phoneNumber;
-            const response = await authAxios.post('/payments/initiate', {
-                phoneNumber: phoneToUse,
-                amount: parseFloat(paymentData.amount),
-                description: `Loan repayment for ${customer?.name}`,
-                customerId: customer?.id || id,
-                isAlternativeNumber: paymentData.useAlternativeNumber,
-                originalPhoneNumber: paymentData.phoneNumber,
-                initiatedBy: user?.username || 'Agent'
-            });
-            if (response.data.success) {
-                const transactionData = {
-                    transactionId: response.data.data?.transactionId,
-                    phoneNumber: phoneToUse,
+
+            // For M-Pesa, use the original endpoint that works
+            if (selectedPaymentMethod === 'MPESA') {
+                const response = await authAxios.post('/payments/initiate', {
+                    customerId: customer?.id || id,
                     amount: parseFloat(paymentData.amount),
-                    customerName: customer?.name,
-                    mpesaReceiptNumber: response.data.data?.mpesaReceiptNumber,
-                    loanBalanceAfter: response.data.data?.customer?.loanBalanceAfter || customer?.loanBalance - parseFloat(paymentData.amount)
-                };
-                setActiveTransaction(transactionData);
-                closePaymentModal();
-                setShowWhatsAppChat(true);
-                fetchCustomerTransactions();
+                    phoneNumber: phoneToUse,
+                    description: `Loan repayment for ${customer?.name}`
+                });
+
+                if (response.data.success) {
+                    const transactionData = {
+                        transactionId: response.data.data?.transactionId,
+                        phoneNumber: phoneToUse,
+                        amount: parseFloat(paymentData.amount),
+                        customerName: customer?.name
+                    };
+
+                    setActiveTransaction(transactionData);
+                    closePaymentModal();
+                    setShowWhatsAppChat(true);
+                } else {
+                    setError(response.data.message || 'Failed to send payment request');
+                    setPaymentInitiated(false);
+                    setProcessingPayment(false);
+                }
             } else {
-                setError(response.data.message || 'Failed to send payment request');
+                // For other payment methods, use the V2 endpoint
+                const requestData = {
+                    customerId: customer?.id || id,
+                    amount: parseFloat(paymentData.amount),
+                    phoneNumber: phoneToUse,
+                    paymentMethod: selectedPaymentMethod,
+                    description: `Loan repayment for ${customer?.name}`,
+                    initiatedBy: user?.username || 'Agent'
+                };
+
+                if (selectedPaymentMethod === 'PESALINK') {
+                    requestData.otherBankCode = bankDetails.bankCode;
+                    requestData.otherAccountNumber = bankDetails.accountNumber;
+                }
+
+                const response = await authAxios.post('/payments/initiate-v2', requestData);
+
+                if (response.data.success) {
+                    setSuccessMessage(`${selectedPaymentMethod} payment: ${response.data.message}`);
+                    setShowSuccessBanner(true);
+                    closePaymentModal();
+                    await fetchCustomerDetails();
+                    await fetchCustomerTransactions();
+                } else {
+                    setError(response.data.message || 'Failed to send payment request');
+                }
                 setPaymentInitiated(false);
                 setProcessingPayment(false);
             }
         } catch (error) {
             console.error('Error sending payment request:', error);
-            setError(error.response?.data?.message || 'Failed to send payment request');
+            const errorMessage = error.response?.data?.message || 'Failed to send payment request';
+            setError(errorMessage);
             setPaymentInitiated(false);
             setProcessingPayment(false);
         }
@@ -479,9 +556,16 @@ const CustomerDetails = () => {
         }
         try {
             if (status === 'SUCCESS') {
-                const response = await authAxios.post('/payments/verify-pin', { transactionId: activeTransaction.transactionId, pin });
+                const response = await authAxios.post('/payments/verify-pin', { 
+                    transactionId: activeTransaction.transactionId, 
+                    pin 
+                });
                 if (response.data.success) {
-                    setTransactions(prevTransactions => prevTransactions.map(t => t.transactionId === activeTransaction.transactionId ? { ...t, status: 'SUCCESS' } : t));
+                    setSuccessMessage(`Payment of ${formatCurrency(activeTransaction.amount)} completed successfully!`);
+                    setShowSuccessBanner(true);
+                    setTransactions(prevTransactions => prevTransactions.map(t => 
+                        t.transactionId === activeTransaction.transactionId ? { ...t, status: 'SUCCESS' } : t
+                    ));
                     setTimeout(() => {
                         fetchCustomerDetails();
                         fetchCustomerTransactions();
@@ -490,7 +574,11 @@ const CustomerDetails = () => {
                     }, 1000);
                 }
             } else if (status === 'FAILED' || status === 'EXPIRED') {
-                await authAxios.post(`/payments/mark-failed/${activeTransaction.transactionId}`, { failureReason: status === 'EXPIRED' ? 'EXPIRED' : 'WRONG_PIN' });
+                await authAxios.post(`/payments/mark-failed/${activeTransaction.transactionId}`, { 
+                    failureReason: status === 'EXPIRED' ? 'EXPIRED' : 'WRONG_PIN' 
+                });
+                setError('Payment failed. Please try again.');
+                setTimeout(() => setError(null), 3000);
                 fetchCustomerTransactions();
                 setShowWhatsAppChat(false);
                 setActiveTransaction(null);
@@ -555,6 +643,15 @@ const CustomerDetails = () => {
 
     return (
         <div className="min-h-screen bg-gray-50">
+            {/* Success Banner - separate component */}
+            {showSuccessBanner && (
+                <SuccessBanner 
+                    message={successMessage} 
+                    onClose={() => setShowSuccessBanner(false)}
+                    duration={5000}
+                />
+            )}
+
             {/* Page Header with Back Button */}
             <div className="bg-white border-b border-gray-200 shadow-sm mb-1">
                 <div className="max-w-7xl mx-auto px-4 py-2">
@@ -586,13 +683,6 @@ const CustomerDetails = () => {
                             >
                                 <Calendar size={12} />
                                 Promise
-                            </button>
-                            <button
-                                onClick={handleExportStatement}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-gray-700 bg-white border border-gray-300 rounded-md hover:bg-gray-50 transition-colors"
-                            >
-                                <Download size={12} />
-                                Export
                             </button>
                         </div>
                     </div>
@@ -661,13 +751,6 @@ const CustomerDetails = () => {
                                     <p className="text-[11px] text-gray-900 mt-0.5">{formatDateDMY(customer?.createdAt)}</p>
                                 </div>
                                 <div>
-                                    <label className="text-[9px] font-medium text-gray-500 uppercase tracking-wider">Account Status</label>
-                                    <span className={`inline-flex px-1.5 py-0.5 rounded text-[10px] font-medium mt-1 ${customer?.isActive ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'
-                                        }`}>
-                                        {customer?.isActive ? 'Active' : 'Inactive'}
-                                    </span>
-                                </div>
-                                <div>
                                     <label className="text-[9px] font-medium text-gray-500 uppercase tracking-wider">Loan Type</label>
                                     <p className="text-[11px] text-gray-900 mt-0.5">{customer?.loanType || 'Standard Loan'}</p>
                                 </div>
@@ -721,7 +804,7 @@ const CustomerDetails = () => {
 
                         {/* Two Column Layout */}
                         <div className="grid grid-cols-1 lg:grid-cols-5 gap-3">
-                            {/* Activity Log - 40% - Fixed height showing 3 comments, scrollable after */}
+                            {/* Activity Log */}
                             <div className="lg:col-span-2">
                                 <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden h-full flex flex-col">
                                     <div className="px-3 py-1.5 border-b border-gray-200 bg-gray-50 flex-shrink-0">
@@ -747,8 +830,6 @@ const CustomerDetails = () => {
                                             onChange={(e) => setNewComment(e.target.value)}
                                             rows={2}
                                         />
-
-                                        {/* Scrollable comments area - Fixed height showing ~3 comments, scrolls after */}
                                         <div className="mt-2 flex-1 min-h-0">
                                             <div className="h-full max-h-[200px] overflow-y-auto space-y-1.5 pr-1">
                                                 {commentsLoading ? (
@@ -777,7 +858,7 @@ const CustomerDetails = () => {
                                 </div>
                             </div>
 
-                            {/* Transaction History - 60% */}
+                            {/* Transaction History */}
                             <div className="lg:col-span-3">
                                 <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden h-full flex flex-col">
                                     <div className="px-3 py-1.5 border-b border-gray-200 bg-gray-50 flex-shrink-0">
@@ -815,7 +896,6 @@ const CustomerDetails = () => {
                                                 <option value="failed">Failed</option>
                                             </select>
                                         </div>
-
                                         <div className="flex-1 max-h-[200px] min-h-0 overflow-y-auto">
                                             {transactionsLoading ? (
                                                 <div className="text-center py-4"><div className="w-3.5 h-3.5 border-2 border-ncb-blue border-t-transparent rounded-full animate-spin mx-auto"></div></div>
@@ -933,33 +1013,110 @@ const CustomerDetails = () => {
             {/* Payment Modal */}
             {showPaymentModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={(e) => e.target === e.currentTarget && closePaymentModal()}>
-                    <div className="bg-white rounded-lg max-w-md w-full">
-                        <div className="px-4 py-2 border-b border-gray-200">
+                    <div className="bg-white rounded-lg max-w-md w-full max-h-[90vh] overflow-y-auto">
+                        <div className="px-4 py-2 border-b border-gray-200 sticky top-0 bg-white">
                             <h3 className="text-sm font-semibold text-gray-900">Process Payment</h3>
                         </div>
                         <div className="p-4 space-y-3">
                             <div className="px-2 py-1.5 bg-gray-50 rounded text-xs text-gray-600">Customer: {customer?.name}</div>
+                            
+                            {/* Payment Method Selector */}
                             <div>
-                                <label className="block text-[10px] font-medium text-gray-700 mb-0.5">Phone Number</label>
-                                <input
-                                    type="text"
-                                    name="phoneNumber"
-                                    value={paymentData.phoneNumber}
-                                    readOnly
-                                    disabled
-                                    className="w-full px-2 py-1.5 text-xs bg-gray-100 border border-gray-300 rounded text-gray-500 cursor-not-allowed"
+                                <PaymentMethodSelector
+                                    selectedMethod={selectedPaymentMethod}
+                                    onChange={setSelectedPaymentMethod}
+                                    disabled={processingPayment || paymentInitiated}
                                 />
                             </div>
-                            <label className="flex items-center gap-2 text-xs text-gray-700">
-                                <input type="checkbox" checked={paymentData.useAlternativeNumber} onChange={(e) => setPaymentData(prev => ({ ...prev, useAlternativeNumber: e.target.checked }))} />
-                                Use alternative number
-                            </label>
-                            {paymentData.useAlternativeNumber && (
-                                <input type="text" name="alternativePhoneNumber" value={paymentData.alternativePhoneNumber} onChange={handlePaymentInputChange} className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded" placeholder="2547XXXXXXXX" />
+
+                            {/* Phone Number (only for M-Pesa) */}
+                            {selectedPaymentMethod === 'MPESA' && !processingPayment && !paymentInitiated && (
+                                <>
+                                    <div>
+                                        <label className="block text-[10px] font-medium text-gray-700 mb-0.5">Phone Number</label>
+                                        <input
+                                            type="text"
+                                            name="phoneNumber"
+                                            value={paymentData.phoneNumber}
+                                            readOnly
+                                            disabled
+                                            className="w-full px-2 py-1.5 text-xs bg-gray-100 border border-gray-300 rounded text-gray-500 cursor-not-allowed"
+                                        />
+                                    </div>
+                                    <label className="flex items-center gap-2 text-xs text-gray-700">
+                                        <input type="checkbox" checked={paymentData.useAlternativeNumber} onChange={(e) => setPaymentData(prev => ({ ...prev, useAlternativeNumber: e.target.checked }))} />
+                                        Use alternative number
+                                    </label>
+                                    {paymentData.useAlternativeNumber && (
+                                        <input type="text" name="alternativePhoneNumber" value={paymentData.alternativePhoneNumber} onChange={handlePaymentInputChange} className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded" placeholder="2547XXXXXXXX" />
+                                    )}
+                                </>
                             )}
+
+                            {/* PesaLink Bank Details */}
+                            {selectedPaymentMethod === 'PESALINK' && !processingPayment && !paymentInitiated && (
+                                <div className="space-y-2 border-t border-gray-100 pt-3">
+                                    <label className="block text-[10px] font-medium text-gray-700 uppercase tracking-wider">
+                                        Customer's Bank Details
+                                    </label>
+                                    <select
+                                        value={bankDetails.bankCode}
+                                        onChange={(e) => setBankDetails(prev => ({ ...prev, bankCode: e.target.value }))}
+                                        className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-ncb-blue"
+                                    >
+                                        <option value="">Select Bank</option>
+                                        {kenyanBanks.map(bank => (
+                                            <option key={bank.code} value={bank.code}>
+                                                {bank.name} ({bank.code})
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        type="text"
+                                        placeholder="Account Number"
+                                        value={bankDetails.accountNumber}
+                                        onChange={(e) => setBankDetails(prev => ({ ...prev, accountNumber: e.target.value }))}
+                                        className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:outline-none focus:ring-1 focus:ring-ncb-blue"
+                                    />
+                                    <div className="text-[9px] text-gray-500 bg-blue-50 p-2 rounded">
+                                        <strong>Note:</strong> Customer will receive a consent request on their registered mobile number.
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Cash Payment Section */}
+                            {selectedPaymentMethod === 'CASH' && !processingPayment && !paymentInitiated && (
+                                <div className="space-y-2 border-t border-gray-100 pt-3">
+                                    <div className="text-[9px] text-blue-600 bg-blue-50 p-2 rounded border border-blue-200">
+                                        <strong>💡 How Cash/Bank Transfer Works:</strong>
+                                        <ul className="list-disc list-inside mt-1 space-y-0.5 text-gray-700">
+                                            <li>Customer deposits cash/bank transfer to NCBA collection account</li>
+                                            <li>System automatically detects the credit (every 15 minutes)</li>
+                                            <li>No officer action needed - payment is auto-reconciled</li>
+                                            <li>You will receive notification when payment is detected</li>
+                                        </ul>
+                                    </div>
+                                    <div className="text-[9px] text-gray-500 bg-yellow-50 p-2 rounded border border-yellow-200">
+                                        <strong>📋 Bank Account Details:</strong>
+                                        <div className="mt-1 p-1 bg-white rounded font-mono text-[10px]">
+                                            <div>Bank: NCBA Bank</div>
+                                            <div>Account: 1234567890</div>
+                                            <div>Reference: {customer?.customerId || customer?.id}</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Amount Section */}
                             <div>
                                 <label className="block text-[10px] font-medium text-gray-700 mb-0.5">Amount (KES)</label>
-                                <input type="number" name="amount" value={paymentData.amount} onChange={handlePaymentInputChange} className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded" />
+                                <input 
+                                    type="number" 
+                                    name="amount" 
+                                    value={paymentData.amount} 
+                                    onChange={handlePaymentInputChange} 
+                                    className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded" 
+                                />
                                 <button
                                     onClick={() => setPaymentData(prev => ({ ...prev, amount: customer?.arrears || '' }))}
                                     className="w-full mt-2 px-2 py-1 text-[10px] border border-gray-300 rounded hover:bg-gray-50"
@@ -968,9 +1125,19 @@ const CustomerDetails = () => {
                                 </button>
                             </div>
                         </div>
-                        <div className="px-4 py-2 border-t border-gray-200 flex gap-2">
+                        <div className="px-4 py-2 border-t border-gray-200 flex gap-2 sticky bottom-0 bg-white">
                             <button onClick={closePaymentModal} className="flex-1 px-3 py-1.5 text-xs font-medium text-gray-700 bg-white border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
-                            <button onClick={handleSendPrompt} disabled={!paymentData.phoneNumber || !paymentData.amount} className="flex-1 px-3 py-1.5 text-xs font-medium text-white bg-ncb-blue rounded hover:bg-ncb-blue-light disabled:opacity-50">Send</button>
+                            <button 
+                                onClick={handleSendPrompt} 
+                                disabled={
+                                    !paymentData.amount || 
+                                    (selectedPaymentMethod === 'MPESA' && !paymentData.phoneNumber) ||
+                                    (selectedPaymentMethod === 'PESALINK' && (!bankDetails.bankCode || !bankDetails.accountNumber))
+                                } 
+                                className="flex-1 px-3 py-1.5 text-xs font-medium text-white bg-ncb-blue rounded hover:bg-ncb-blue-light disabled:opacity-50"
+                            >
+                                Continue
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -989,9 +1156,27 @@ const CustomerDetails = () => {
                                 <span className="text-xs font-medium text-gray-900">{customer?.name}</span>
                             </div>
                             <div className="flex justify-between py-1 border-b border-gray-100">
-                                <span className="text-[10px] text-gray-500">Phone Number</span>
-                                <span className="text-xs font-mono text-gray-900">{paymentData.useAlternativeNumber ? paymentData.alternativePhoneNumber : paymentData.phoneNumber}</span>
+                                <span className="text-[10px] text-gray-500">Payment Method</span>
+                                <span className="text-xs font-medium text-gray-900">{selectedPaymentMethod}</span>
                             </div>
+                            {selectedPaymentMethod === 'MPESA' && (
+                                <div className="flex justify-between py-1 border-b border-gray-100">
+                                    <span className="text-[10px] text-gray-500">Phone Number</span>
+                                    <span className="text-xs font-mono text-gray-900">{paymentData.useAlternativeNumber ? paymentData.alternativePhoneNumber : paymentData.phoneNumber}</span>
+                                </div>
+                            )}
+                            {selectedPaymentMethod === 'PESALINK' && (
+                                <>
+                                    <div className="flex justify-between py-1 border-b border-gray-100">
+                                        <span className="text-[10px] text-gray-500">Bank</span>
+                                        <span className="text-xs text-gray-900">{kenyanBanks.find(b => b.code === bankDetails.bankCode)?.name || bankDetails.bankCode}</span>
+                                    </div>
+                                    <div className="flex justify-between py-1 border-b border-gray-100">
+                                        <span className="text-[10px] text-gray-500">Account Number</span>
+                                        <span className="text-xs font-mono text-gray-900">{bankDetails.accountNumber}</span>
+                                    </div>
+                                </>
+                            )}
                             <div className="flex justify-between py-1">
                                 <span className="text-[10px] text-gray-500">Amount</span>
                                 <span className="text-sm font-semibold text-gray-900">{formatCurrency(paymentData.amount)}</span>

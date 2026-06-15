@@ -1,3 +1,4 @@
+// src/components/common/CustomerTable.jsx
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User } from 'lucide-react';
@@ -29,17 +30,41 @@ const CustomerTable = ({ customers, loading, isSupervisor, isAdmin }) => {
     }
   };
 
-  const getOfficerInfo = (customer) => {
-    const assignedTo = customer.assignedTo;
-    if (!assignedTo) return null;
-    if (typeof assignedTo === 'object') {
-      return {
-        name: assignedTo.fullName || assignedTo.name || assignedTo.username || 'Unknown',
-        role: assignedTo.role || 'officer',
-        userId: assignedTo._id || assignedTo.id
-      };
+  // Helper function to get officer name from customer object
+  const getOfficerName = (customer) => {
+    // Check if assignedToUser object exists (from populated query)
+    if (customer.assignedToUser) {
+      const user = customer.assignedToUser;
+      if (user.firstName || user.lastName) {
+        return `${user.firstName || ''} ${user.lastName || ''}`.trim();
+      }
+      if (user.username) return user.username;
+      if (user.name) return user.name;
     }
-    return { name: 'Officer', role: 'officer', userId: assignedTo };
+    
+    // Check if assignedToOfficer exists
+    if (customer.assignedToOfficer) {
+      if (customer.assignedToOfficer.firstName || customer.assignedToOfficer.lastName) {
+        return `${customer.assignedToOfficer.firstName || ''} ${customer.assignedToOfficer.lastName || ''}`.trim();
+      }
+      if (customer.assignedToOfficer.username) return customer.assignedToOfficer.username;
+      if (customer.assignedToOfficer.name) return customer.assignedToOfficer.name;
+    }
+    
+    // If only assignedToUserId exists, return the ID (fallback)
+    if (customer.assignedToUserId) {
+      return `Officer #${customer.assignedToUserId}`;
+    }
+    
+    return null;
+  };
+
+  // Helper function to get officer initials
+  const getOfficerInitials = (customer) => {
+    const officerName = getOfficerName(customer);
+    if (!officerName) return '?';
+    if (officerName.startsWith('Officer #')) return 'O';
+    return officerName.charAt(0).toUpperCase();
   };
 
   const handleRowClick = (customerId) => {
@@ -88,7 +113,8 @@ const CustomerTable = ({ customers, loading, isSupervisor, isAdmin }) => {
             const arrearsAmount = parseFloat(customer.arrears || 0);
             const isInArrears = arrearsAmount > 0;
             const arrearsColor = isInArrears ? 'text-error' : 'text-success';
-            const officerInfo = getOfficerInfo(customer);
+            const officerName = getOfficerName(customer);
+            const officerInitials = getOfficerInitials(customer);
             
             // Get account number - prefer accountNumber, fallback to customerId, then show 'N/A'
             const accountNumber = customer.accountNumber || customer.customerId || 'N/A';
@@ -110,16 +136,16 @@ const CustomerTable = ({ customers, loading, isSupervisor, isAdmin }) => {
                 </td>
                 {showAssignedColumn && (
                   <td className="px-3 py-1.5">
-                    {officerInfo ? (
+                    {officerName ? (
                       <div className="flex items-center gap-1.5">
                         <div className="w-5 h-5 rounded-full bg-ncb-heading/10 flex items-center justify-center">
                           <span className="text-[9px] font-semibold text-ncb-heading">
-                            {officerInfo.name.charAt(0).toUpperCase()}
+                            {officerInitials}
                           </span>
                         </div>
                         <div>
-                          <p className="text-[10px] font-medium text-ncb-heading">{officerInfo.name}</p>
-                          <p className="text-[9px] text-ncb-text capitalize">{officerInfo.role}</p>
+                          <p className="text-[10px] font-medium text-ncb-heading">{officerName}</p>
+                          <p className="text-[8px] text-ncb-text">Collection Officer</p>
                         </div>
                       </div>
                     ) : (

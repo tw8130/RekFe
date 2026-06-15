@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { LogIn, AlertCircle, Mail, Lock } from 'lucide-react';
 import ncbaLogo from '../../assets/images/logoWhiteIcon.png';
+import ncbaLogoDark from '../../assets/images/logoIcon.png';
 import { LoanCollectionDoodles } from '../common/LoanCollectionDoodles';
 
 const Login = ({ onLogin, loading, error, backendStatus = 'connected' }) => {
@@ -41,7 +42,7 @@ const Login = ({ onLogin, loading, error, backendStatus = 'connected' }) => {
         <div className="relative z-10 flex flex-col items-center justify-center h-full p-12 text-center">
           <div className="max-w-md">
             <img src={ncbaLogo} alt="NCBA" className="w-45 h-45 mx-auto mb-7" />
-            <h2 className="text-3xl font-bold text-white mb-4">Welcome to Rekova</h2>
+            <h2 className="text-3xl font-bold text-white mb-4">Welcome to Rekava</h2>
             <p className="text-white/80 text-base leading-relaxed">
               Streamline your loan collections, track customer payments, and manage portfolios.
             </p>
@@ -54,8 +55,8 @@ const Login = ({ onLogin, loading, error, backendStatus = 'connected' }) => {
         <div className="w-full max-w-md">
           {/* Mobile Logo (visible only on mobile) */}
           <div className="lg:hidden text-center mb-8">
-            <img src={ncbaLogo} alt="NCBA" className="w-16 h-16 mx-auto mb-4" />
-            <h1 className="text-2xl font-bold text-ncb-heading">Rekova</h1>
+            <img src={ncbaLogoDark} alt="NCBA" className="w-16 h-16 mx-auto mb-4" />
+            <h1 className="text-2xl font-bold text-ncb-heading">Rekava</h1>
             <p className="text-sm text-ncb-text">Collections Portal</p>
           </div>
 
@@ -145,7 +146,7 @@ const Login = ({ onLogin, loading, error, backendStatus = 'connected' }) => {
             {/* Footer */}
             <div className="pt-6 mb-4 text-center border-t border-ncb-divider">
               <p className="text-xxs text-ncb-text">
-                © 2025 Rekova. All rights reserved.
+                © 2025 Rekava. All rights reserved.
               </p>
               <p className="text-xxs text-ncb-text-light mt-1">
                 Powered by NCBA Group

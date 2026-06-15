@@ -1,3 +1,4 @@
+// src/pages/TransactionsPage.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -12,12 +13,9 @@ import {
   Search,
   User,
   CreditCard,
-  ArrowLeft,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   AlertCircle,
-  Users,
   TrendingUp,
   DollarSign
 } from 'lucide-react';
@@ -39,12 +37,10 @@ const TransactionsPage = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [customerDetails, setCustomerDetails] = useState(null);
 
-  // User role state
   const [userRole, setUserRole] = useState('officer');
   const [isSupervisor, setIsSupervisor] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
 
-  // Get user role from auth service
   const getUserInfo = () => {
     const user = authService.getCurrentUser();
     if (!user) return { role: 'officer', isSupervisor: false, isAdmin: false };
@@ -104,7 +100,6 @@ const TransactionsPage = () => {
         }
       }
 
-      // Process transactions
       const processedTransactions = transactionsData.map(transaction => {
         let customerName = 'Unknown Customer';
         let phoneNumber = 'N/A';
@@ -135,7 +130,6 @@ const TransactionsPage = () => {
 
       setTransactions(processedTransactions);
 
-      // Calculate stats
       const totalAmount = processedTransactions.reduce((sum, t) => {
         const amount = parseFloat(t.displayAmount || 0);
         return sum + (isNaN(amount) ? 0 : amount);
@@ -145,6 +139,7 @@ const TransactionsPage = () => {
       const failed = processedTransactions.filter(t => t.displayStatus?.toUpperCase() === 'FAILED').length;
       const pending = processedTransactions.filter(t => t.displayStatus?.toUpperCase() === 'PENDING').length;
       const expired = processedTransactions.filter(t => t.displayStatus?.toUpperCase() === 'EXPIRED').length;
+      const successRate = processedTransactions.length > 0 ? (successful / processedTransactions.length) * 100 : 0;
 
       setStats({
         totalTransactions: processedTransactions.length || 0,
@@ -154,7 +149,7 @@ const TransactionsPage = () => {
         expiredTransactions: expired,
         totalAmount: totalAmount,
         averageTransaction: processedTransactions.length > 0 ? totalAmount / processedTransactions.length : 0,
-        successRate: processedTransactions.length > 0 ? (successful / processedTransactions.length) * 100 : 0
+        successRate: successRate
       });
 
     } catch (error) {
@@ -199,7 +194,6 @@ const TransactionsPage = () => {
     fetchTransactions();
   }, []);
 
-  // Filter transactions
   const filteredTransactions = transactions.filter(transaction => {
     const customerName = transaction.displayCustomerName || 'Unknown Customer';
     const phoneNumber = transaction.displayPhoneNumber || '';
@@ -305,41 +299,65 @@ const TransactionsPage = () => {
     setCurrentPage(1);
   };
 
-  // Stats cards data
-  const statCards = [
+  const isOfficer = !isSupervisor && !isAdmin;
+
+  // Officer Style Stats Cards (Large gradient cards with p-4 padding)
+  const officerStatCards = [
     {
-      title: isSupervisor || isAdmin ? 'Total Amount' : 'My Collections',
+      title: "My Collections",
       value: formatCurrency(stats?.totalAmount || 0),
-      icon: Wallet,
-      color: 'from-ncb-heading to-ncb-heading-dark'
+      icon: DollarSign,
+      color: "from-ncb-heading to-ncb-heading-dark"
     },
     {
-      title: 'Successful',
+      title: "Successful",
       value: stats?.successfulTransactions || 0,
       icon: CheckCircle,
-      color: 'from-ncb-heading to-ncb-heading-dark'
+      color: "from-ncb-heading to-ncb-heading-dark"
     },
     {
-      title: 'Pending',
+      title: "Pending",
       value: stats?.pendingTransactions || 0,
       icon: Clock,
-      color: 'from-ncb-heading to-ncb-heading-dark'
+      color: "from-ncb-heading to-ncb-heading-dark"
     },
-    ...(isSupervisor || isAdmin ? [
-      {
-        title: 'Failed',
-        value: stats?.failedTransactions || 0,
-        icon: XCircle,
-        color: 'from-error to-error-dark'
-      },
-      {
-        title: 'Total Transactions',
-        value: stats?.totalTransactions || 0,
-        icon: Receipt,
-        color: 'from-ncb-blue to-ncb-blue-dark'
-      }
-    ] : [])
+    {
+      title: "Total Transactions",
+      value: stats?.totalTransactions || 0,
+      icon: Receipt,
+      color: "from-ncb-heading to-ncb-heading-dark"
+    }
   ];
+
+  // Supervisor Style Stats Cards (Compact colored cards with p-3 padding)
+  const supervisorStatCards = [
+    {
+      title: "Total Collections",
+      value: formatCurrency(stats?.totalAmount || 0),
+      icon: DollarSign,
+      color: "bg-purple-500"
+    },
+    {
+      title: "Successful",
+      value: stats?.successfulTransactions || 0,
+      icon: CheckCircle,
+      color: "bg-green-500"
+    },
+    {
+      title: "Pending",
+      value: stats?.pendingTransactions || 0,
+      icon: Clock,
+      color: "bg-yellow-500"
+    },
+    {
+      title: "Total Transactions",
+      value: stats?.totalTransactions || 0,
+      icon: Receipt,
+      color: "bg-ncb-heading"
+    }
+  ];
+
+  const statCards = isOfficer ? officerStatCards : supervisorStatCards;
 
   if (loading) {
     return (
@@ -353,11 +371,11 @@ const TransactionsPage = () => {
   }
 
   return (
-    <div className="px-3 py-1 space-y-3">
+    <div className={isOfficer ? "px-3 py-1 space-y-3" : "px-4 py-5 space-y-5 bg-gray-50 min-h-screen"}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-base font-bold mb-2 text-ncb-heading">
+          <h1 className={isOfficer ? "text-base font-bold mb-2 text-ncb-heading" : "text-xl font-bold text-ncb-heading"}>
             {isSupervisor || isAdmin ? 'Transaction Management' : 'My Transactions'}
           </h1>
           <p className="text-xs text-ncb-text mt-0.5">
@@ -386,31 +404,50 @@ const TransactionsPage = () => {
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {statCards.map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-card-hover transition-all duration-200">
-              <div className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">
-                      {stat.title}
-                    </p>
-                    <p className="text-lg font-bold text-ncb-heading mt-1">
-                      {stat.value}
-                    </p>
-                  </div>
-                  <div className={`p-2 rounded-lg bg-gradient-to-r ${stat.color}`}>
-                    <Icon size={18} className="text-white" />
+      {/* Stats Cards - Conditional styling based on role */}
+      {isOfficer ? (
+        // Officer Style - Large gradient cards
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {statCards.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-card-hover transition-all duration-200">
+                <div className="p-4">
+                  <div className="flex items-start justify-between mb-3">
+                    <div>
+                      <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">
+                        {stat.title}
+                      </p>
+                      <p className="text-lg font-bold text-ncb-heading mt-1">
+                        {stat.value}
+                      </p>
+                    </div>
+                    <div className={`p-2 rounded-lg bg-gradient-to-r ${stat.color}`}>
+                      <Icon size={18} className="text-white" />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        // Supervisor Style - Compact colored cards
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+          {statCards.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm p-3">
+                <div className={`p-1.5 rounded-lg ${stat.color} bg-opacity-10 inline-block mb-2`}>
+                  <Icon size={14} className={stat.color.replace('bg-', 'text-')} />
+                </div>
+                <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">{stat.title}</p>
+                <p className="text-base font-bold text-ncb-heading mt-0.5">{stat.value}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Search and Filter */}
       <div className="flex gap-3">
@@ -447,7 +484,7 @@ const TransactionsPage = () => {
 
       {/* Error Alert */}
       {error && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-error/10 border border-error/20 rounded-lg text-error text-xs">
+        <div className="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-600 text-xs">
           <AlertCircle size={14} />
           <span>{error}</span>
         </div>
@@ -473,12 +510,12 @@ const TransactionsPage = () => {
               <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Transaction ID</th>
-                    <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Customer</th>
-                    <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Phone</th>
-                    <th className="px-4 py-2 text-right text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Amount</th>
-                    <th className="px-4 py-2 text-center text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
-                    <th className="px-4 py-2 text-left text-[10px] font-semibold text-ncb-text uppercase tracking-wider">Date</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Transaction ID</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Customer</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Phone</th>
+                    <th className="px-3 py-2 text-right text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Amount</th>
+                    <th className="px-3 py-2 text-center text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Status</th>
+                    <th className="px-3 py-2 text-left text-[9px] font-semibold text-ncb-text uppercase tracking-wider">Date</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
@@ -493,34 +530,34 @@ const TransactionsPage = () => {
                         onClick={() => handleTransactionClick(transaction)}
                         className="hover:bg-gray-50 transition-colors cursor-pointer"
                       >
-                        <td className="px-4 py-2.5">
-                          <span className="text-[11px] font-mono text-ncb-text">
+                        <td className="px-3 py-2">
+                          <span className="text-[10px] font-mono text-ncb-text">
                             {transaction.displayTransactionId || 'N/A'}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5">
-                          <span className="text-xs font-medium text-ncb-heading">
+                        <td className="px-3 py-2">
+                          <span className="text-[10px] font-medium text-ncb-heading">
                             {transaction.displayCustomerName}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5">
-                          <span className="text-xs text-ncb-text">
+                        <td className="px-3 py-2">
+                          <span className="text-[10px] text-ncb-text">
                             {transaction.displayPhoneNumber}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <span className="text-xs font-semibold text-ncb-heading">
+                        <td className="px-3 py-2 text-right">
+                          <span className="text-[10px] font-semibold text-ncb-heading">
                             {formatCurrency(transaction.displayAmount)}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5 text-center">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-medium ${statusConfig.bg} ${statusConfig.color} ${statusConfig.border} border`}>
-                            <StatusIcon size={10} />
+                        <td className="px-3 py-2 text-center">
+                          <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[8px] font-medium ${statusConfig.bg} ${statusConfig.color} border ${statusConfig.border}`}>
+                            <StatusIcon size={8} />
                             {statusConfig.label}
                           </span>
                         </td>
-                        <td className="px-4 py-2.5">
-                          <span className="text-xs text-ncb-text">{date}</span>
+                        <td className="px-3 py-2">
+                          <span className="text-[10px] text-ncb-text">{date}</span>
                         </td>
                       </tr>
                     );
@@ -586,7 +623,6 @@ const TransactionsPage = () => {
             </div>
             <div className="p-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Customer Information */}
                 <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
                   <div className="flex items-center gap-2 mb-2">
                     <User size={14} className="text-ncb-heading" />
@@ -604,7 +640,6 @@ const TransactionsPage = () => {
                   </div>
                 </div>
 
-                {/* Transaction Status */}
                 <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
                   <div className="flex items-center gap-2 mb-2">
                     <CreditCard size={14} className="text-ncb-heading" />
@@ -631,7 +666,6 @@ const TransactionsPage = () => {
                   })()}
                 </div>
 
-                {/* Transaction Details */}
                 <div className="bg-gray-50 rounded-lg p-3 border border-gray-200 md:col-span-2">
                   <div className="flex items-center gap-2 mb-2">
                     <Receipt size={14} className="text-ncb-heading" />

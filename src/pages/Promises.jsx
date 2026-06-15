@@ -1,3 +1,4 @@
+// src/pages/Promises.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
@@ -363,9 +364,13 @@ const Promises = () => {
   );
 
   // Statistics Cards Data
-  const statCards = [
+  // Inside Promises.jsx, replace the statCards array with this conditional logic
+  const isOfficer = !isSupervisor && !isAdmin;
+
+  // Officer Style Stats Cards (Large gradient cards with p-4 padding)
+  const officerStatCards = [
     {
-      title: isSupervisor || isAdmin ? 'Total Promises' : 'My Promises',
+      title: 'My Promises',
       value: statistics?.total || 0,
       icon: Calendar,
       color: 'from-ncb-heading to-ncb-heading-dark'
@@ -374,8 +379,7 @@ const Promises = () => {
       title: 'Fulfilled',
       value: statistics?.fulfilled || 0,
       icon: CheckCircle,
-      color: 'from-ncb-heading to-ncb-heading-dark',
-      trend: statistics?.fulfillmentRate ? `${statistics.fulfillmentRate.toFixed(1)}%` : null
+      color: 'from-ncb-heading to-ncb-heading-dark'
     },
     {
       title: 'Pending',
@@ -390,6 +394,36 @@ const Promises = () => {
       color: 'from-ncb-heading to-ncb-heading-dark'
     }
   ];
+
+  // Supervisor Style Stats Cards (Compact colored cards with p-3 padding)
+  const supervisorStatCards = [
+    {
+      title: 'Total Promises',
+      value: statistics?.total || 0,
+      icon: Calendar,
+      color: 'bg-purple-500'
+    },
+    {
+      title: 'Fulfilled',
+      value: statistics?.fulfilled || 0,
+      icon: CheckCircle,
+      color: 'bg-green-500'
+    },
+    {
+      title: 'Pending',
+      value: statistics?.pending || 0,
+      icon: Clock,
+      color: 'bg-yellow-500'
+    },
+    {
+      title: 'Broken',
+      value: statistics?.broken || 0,
+      icon: XCircle,
+      color: 'bg-red-500'
+    }
+  ];
+
+  const statCards = isOfficer ? officerStatCards : supervisorStatCards;
 
   const calendarDays = getCalendarDays();
   const weekDays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -443,37 +477,62 @@ const Promises = () => {
         </div>
       </div>
 
-      {/* Stats Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {statCards.map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-card-hover transition-all duration-200">
-              <div className="p-3">
-                <div className="flex items-start justify-between mb-2">
-                  <div>
-                    <p className="text-[9px] font-semibold text-ncb-text uppercase tracking-wider">
-                      {stat.title}
-                    </p>
-                    <p className="text-base font-bold text-ncb-heading mt-0.5">
-                      {stat.value}
-                    </p>
-                    {stat.trend && (
-                      <p className="text-[8px] text-green-600 mt-0.5 flex items-center gap-1">
-                        <TrendingUp size={8} />
-                        {stat.trend} fulfillment
+           {/* Stats Cards - Conditional styling based on role */}
+      {isOfficer ? (
+        // Officer Style - Large gradient cards
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          {statCards.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-card-hover transition-all duration-200">
+                <div className="p-4">
+                  <div className="flex items-start justify-between mb-3">
+                    <div>
+                      <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">
+                        {stat.title}
                       </p>
-                    )}
-                  </div>
-                  <div className={`p-1.5 rounded-lg bg-gradient-to-r ${stat.color}`}>
-                    <Icon size={14} className="text-white" />
+                      <p className="text-lg font-bold text-ncb-heading mt-1">
+                        {stat.value}
+                      </p>
+                      {stat.trend && (
+                        <p className="text-[8px] text-green-600 mt-0.5 flex items-center gap-1">
+                          <TrendingUp size={8} />
+                          {stat.trend} fulfillment
+                        </p>
+                      )}
+                    </div>
+                    <div className={`p-2 rounded-lg bg-gradient-to-r ${stat.color}`}>
+                      <Icon size={18} className="text-white" />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        // Supervisor Style - Compact colored cards
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+          {statCards.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm p-3">
+                <div className={`p-1.5 rounded-lg ${stat.color} bg-opacity-10 inline-block mb-2`}>
+                  <Icon size={14} className={stat.color.replace('bg-', 'text-')} />
+                </div>
+                <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">{stat.title}</p>
+                <p className="text-base font-bold text-ncb-heading mt-0.5">{stat.value}</p>
+                {stat.trend && (
+                  <p className="text-[8px] text-green-600 mt-0.5 flex items-center gap-1">
+                    <TrendingUp size={8} />
+                    {stat.trend} fulfillment
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Filters - Single Line Layout */}
       <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">

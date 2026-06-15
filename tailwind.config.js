@@ -24,12 +24,12 @@ export default {
           'blue-800': '#17485C',
           'blue-900': '#0C242E',
           
-          // Headings
+          // Headings and Overall Texts
           'heading': '#392030',
           'heading-light': '#5A3A4E',
           'heading-dark': '#1C1018',
           
-          // Body Text
+          // Body Subtle Text
           'text': '#7F7F7F',
           'text-light': '#A0A0A0',
           'text-dark': '#5C5C5C',

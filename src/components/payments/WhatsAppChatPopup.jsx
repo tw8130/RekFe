@@ -168,14 +168,14 @@ const WhatsAppChatPopup = ({
             // Simulate processing delay
             setTimeout(() => {
                 // Success message
-                addMessage('system', '✅ Payment successful!', 'system-success');
-                addMessage('system', `📄 Receipt: *${transaction?.mpesaReceiptNumber || 'MPESA' + Date.now().toString().slice(-8)}*`, 'system-highlight');
-                addMessage('system', `💰 Amount: *KES ${transaction?.amount?.toLocaleString()}*`, 'system-highlight');
-                addMessage('system', `📊 New loan balance: *KES ${(transaction?.loanBalanceAfter || 0).toLocaleString()}*`, 'system-highlight');
+                addMessage('system', 'Payment successful!', 'system-success');
+                addMessage('system', `Receipt: *${transaction?.mpesaReceiptNumber || 'MPESA' + Date.now().toString().slice(-8)}*`, 'system-highlight');
+                addMessage('system', `Amount: *KES ${transaction?.amount?.toLocaleString()}*`, 'system-highlight');
+                addMessage('system', `New loan balance: *KES ${(transaction?.loanBalanceAfter || 0).toLocaleString()}*`, 'system-highlight');
                 
                 // Add success checkmark from agent
                 setTimeout(() => {
-                    addMessage('agent', '✅ Payment confirmed! Thank you.', 'agent-success');
+                    addMessage('agent', 'Payment confirmed! Thank you.', 'agent-success');
                 }, 1000);
 
                 // Call the success callback

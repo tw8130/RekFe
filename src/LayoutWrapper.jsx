@@ -1,3 +1,4 @@
+// LayoutWrapper.jsx
 import React from 'react';
 
 const LayoutWrapper = ({ children }) => {

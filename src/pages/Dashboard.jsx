@@ -1,3 +1,4 @@
+// src/pages/Dashboard.jsx
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -12,7 +13,8 @@ import {
   ArrowRight,
   CreditCard,
   Receipt,
-  Calendar
+  Calendar,
+  DollarSign
 } from "lucide-react";
 import authService from "../services/auth.service";
 import { authAxios } from "../services/api";
@@ -21,41 +23,13 @@ const Dashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState({
     totalCustomers: 0,
-    totalLoanPortfolio: 0,
-    totalAmountCollected: 0,
     totalArrears: 0,
-    activeCustomers: 0,
-    pendingPromises: 0
+    totalAmountCollected: 0
   });
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [userRole, setUserRole] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
-
-  const getUserRole = () => {
-    try {
-      const user = authService.getCurrentUser();
-      if (user && user.role) {
-        return user.role;
-      }
-    } catch (error) {
-      console.error('Error getting user role:', error);
-    }
-    return 'officer';
-  };
-
-  const getCurrentUserId = () => {
-    try {
-      const user = authService.getCurrentUser();
-      if (user && (user.id || user._id)) {
-        return user.id || user._id;
-      }
-    } catch (error) {
-      console.error('Error getting user ID:', error);
-    }
-    return null;
-  };
 
   const getCurrentUser = () => {
     const user = authService.getCurrentUser();
@@ -63,85 +37,36 @@ const Dashboard = () => {
   };
 
   const getFirstName = (user) => {
-    if (!user) return 'User';
+    if (!user) return 'Officer';
     if (user.firstName) return user.firstName;
     if (user.first_name) return user.first_name;
     if (user.firstname) return user.firstname;
     if (user.name) return user.name.split(' ')[0];
     if (user.username) return user.username;
-    return 'User';
+    return 'Officer';
   };
 
+  // Fetch recent transactions - EXACT same logic as CustomerPage's fetchData for transactions
   const fetchRecentTransactions = async () => {
     try {
-      const role = getUserRole();
-      const userId = getCurrentUserId();
-
       let transactionsData = [];
 
-      if (role === 'officer') {
-        try {
-          const response = await authAxios.get('/transactions/my-transactions?limit=10');
-          if (response.data.data && response.data.data.transactions) {
-            transactionsData = response.data.data.transactions;
-          } else if (response.data.transactions) {
-            transactionsData = response.data.transactions;
-          } else if (Array.isArray(response.data.data)) {
-            transactionsData = response.data.data;
-          } else if (Array.isArray(response.data)) {
-            transactionsData = response.data;
-          }
-        } catch (officerError) {
-          console.warn('⚠️ Officer endpoint failed:', officerError.message);
-          try {
-            const allResponse = await authAxios.get('/transactions?limit=100');
-            let allTransactions = [];
-
-            if (allResponse.data.data && Array.isArray(allResponse.data.data)) {
-              allTransactions = allResponse.data.data;
-            } else if (allResponse.data.data?.transactions) {
-              allTransactions = allResponse.data.data.transactions;
-            } else if (Array.isArray(allResponse.data)) {
-              allTransactions = allResponse.data;
-            } else if (allResponse.data.transactions) {
-              allTransactions = allResponse.data.transactions;
-            }
-
-            transactionsData = allTransactions.filter(transaction => {
-              const initiatedBy = transaction.initiatedByUserId ||
-                transaction.createdBy ||
-                transaction.officerId ||
-                transaction.userId;
-
-              if (typeof initiatedBy === 'object') {
-                return initiatedBy._id === userId || initiatedBy.id === userId;
-              }
-
-              return initiatedBy === userId ||
-                initiatedBy === currentUser?.id ||
-                initiatedBy === currentUser?.username;
-            });
-          } catch (fallbackError) {
-            console.error('❌ All transaction fetch methods failed:', fallbackError);
-            return;
-          }
+      try {
+        // Use the same endpoint as TransactionsPage for officers
+        const response = await authAxios.get('/transactions/my-transactions?limit=10');
+        
+        if (response.data.data && response.data.data.transactions) {
+          transactionsData = response.data.data.transactions;
+        } else if (response.data.transactions) {
+          transactionsData = response.data.transactions;
+        } else if (Array.isArray(response.data.data)) {
+          transactionsData = response.data.data;
+        } else if (Array.isArray(response.data)) {
+          transactionsData = response.data;
         }
-      } else {
-        try {
-          const response = await authAxios.get('/transactions?limit=10');
-          if (response.data.data && Array.isArray(response.data.data)) {
-            transactionsData = response.data.data;
-          } else if (response.data.data?.transactions) {
-            transactionsData = response.data.data.transactions;
-          } else if (Array.isArray(response.data)) {
-            transactionsData = response.data;
-          } else if (response.data.transactions) {
-            transactionsData = response.data.transactions;
-          }
-        } catch (error) {
-          console.error('❌ Admin transaction fetch failed:', error);
-          return;
-        }
+      } catch (error) {
+        console.warn('⚠️ Could not fetch transactions:', error.message);
+        transactionsData = [];
       }
 
       transactionsData.sort((a, b) => {
@@ -150,11 +75,51 @@ const Dashboard = () => {
         return dateB - dateA;
       });
 
-      setRecentTransactions(transactionsData.slice(0, 10));
+      setRecentTransactions(transactionsData.slice(0, 5));
 
     } catch (transError) {
       console.error('❌ Recent transactions error:', transError);
       setRecentTransactions([]);
+    }
+  };
+
+  // Fetch customer data - EXACT same logic as CustomerPage
+  const fetchCustomersData = async () => {
+    try {
+      const response = await authAxios.get('/customers/assigned-to-me?include=assignedToUser');
+      
+      let customersData = [];
+      if (response.data.success) {
+        if (response.data.data?.items) {
+          customersData = response.data.data.items;
+        } else if (response.data.data?.customers) {
+          customersData = response.data.data.customers;
+        } else if (Array.isArray(response.data.data)) {
+          customersData = response.data.data;
+        } else if (Array.isArray(response.data.customers)) {
+          customersData = response.data.customers;
+        }
+      }
+      
+      return customersData;
+    } catch (error) {
+      console.error('Error fetching customers:', error);
+      return [];
+    }
+  };
+
+  // Fetch collections data - EXACT same logic as TransactionsPage
+  const fetchCollectionsData = async () => {
+    try {
+      const response = await authAxios.get('/transactions/my-collections');
+      
+      if (response.data.success) {
+        return response.data.data || [];
+      }
+      return [];
+    } catch (error) {
+      console.warn('⚠️ Could not fetch collections:', error.message);
+      return [];
     }
   };
 
@@ -166,18 +131,36 @@ const Dashboard = () => {
       const user = getCurrentUser();
       setCurrentUser(user);
 
-      if (user?.role) {
-        setUserRole(user.role);
-      } else {
-        const role = getUserRole();
-        setUserRole(role);
-      }
+      // 1. Fetch customers data (same as CustomerPage)
+      const customersData = await fetchCustomersData();
+      
+      // Calculate total customers and total arrears (same logic as CustomerPage)
+      const totalCustomers = customersData.length;
+      const totalArrears = customersData.reduce((sum, customer) => 
+        sum + parseFloat(customer.arrears || 0), 0);
 
-      if (userRole === 'officer' || (user && user.role === 'officer')) {
-        await fetchOfficerDashboardData(user);
-      } else {
-        await fetchGeneralDashboardData();
-      }
+      // 2. Fetch collections data (same as TransactionsPage)
+      const collectionsData = await fetchCollectionsData();
+      
+      // Calculate total amount collected (same logic as TransactionsPage)
+      const totalAmountCollected = collectionsData
+        .filter(transaction => transaction.status?.toUpperCase() === 'SUCCESS')
+        .reduce((sum, transaction) => sum + parseFloat(transaction.amount || 0), 0);
+
+      console.log('Dashboard Stats:', {
+        totalCustomers,
+        totalArrears,
+        totalAmountCollected
+      });
+
+      setStats({
+        totalCustomers,
+        totalArrears,
+        totalAmountCollected
+      });
+
+      // 3. Fetch recent transactions
+      await fetchRecentTransactions();
 
     } catch (err) {
       console.error("❌ Dashboard error:", err);
@@ -192,193 +175,12 @@ const Dashboard = () => {
     }
   };
 
-  const fetchOfficerDashboardData = async (user) => {
-    try {
-      let customersData = [];
-      try {
-        const customersRes = await authAxios.get(`/customers/assigned-to-me`);
-        if (customersRes.data.success) {
-          customersData = customersRes.data.data?.items ||
-            customersRes.data.data?.customers ||
-            customersRes.data.customers || [];
-        }
-      } catch (customerError) {
-        console.warn('⚠️ Could not fetch assigned customers:', customerError.message);
-        try {
-          const allCustomersRes = await authAxios.get("/customers?limit=1000");
-          const allCustomers = allCustomersRes.data.data?.items ||
-            allCustomersRes.data.data?.customers ||
-            allCustomersRes.data.customers || [];
-          customersData = allCustomers.filter(customer =>
-            customer.assignedToUserId === user?.id ||
-            customer.assignedTo === user?.username ||
-            customer.assignedTo === user?.id
-          );
-        } catch (fallbackError) {
-          console.error('❌ Fallback customer fetch also failed:', fallbackError.message);
-        }
-      }
-
-      const totalCustomers = customersData.length;
-      const totalLoanPortfolio = customersData.reduce((sum, customer) =>
-        sum + parseFloat(customer.loanBalance || 0), 0);
-      const totalArrears = customersData.reduce((sum, customer) =>
-        sum + parseFloat(customer.arrears || 0), 0);
-      const activeCustomers = customersData.filter(c =>
-        parseFloat(c.arrears || 0) > 0).length;
-
-      let collectionsData = [];
-      let totalAmountCollected = 0;
-
-      try {
-        const collectionsRes = await authAxios.get(`/transactions/my-collections`);
-        if (collectionsRes.data.success) {
-          collectionsData = collectionsRes.data.data || [];
-        }
-      } catch (collectionError) {
-        console.warn('⚠️ Could not fetch collections:', collectionError.message);
-      }
-
-      const successfulTransactions = collectionsData.filter(
-        transaction => transaction.status?.toUpperCase() === 'SUCCESS'
-      );
-      totalAmountCollected = successfulTransactions.reduce(
-        (sum, transaction) => sum + parseFloat(transaction.amount || 0), 0
-      );
-
-      let promisesData = [];
-      let pendingPromises = 0;
-
-      try {
-        const promisesRes = await authAxios.get(`/promises/my-promises`);
-        if (promisesRes.data.success) {
-          promisesData = promisesRes.data.data || [];
-          pendingPromises = promisesData.filter(p =>
-            p.status === 'pending' || p.status === 'PENDING').length;
-        }
-      } catch (promiseError) {
-        console.warn('⚠️ Could not fetch promises:', promiseError.message);
-      }
-
-      setStats({
-        totalCustomers,
-        totalLoanPortfolio,
-        totalAmountCollected,
-        totalArrears,
-        activeCustomers,
-        pendingPromises
-      });
-
-      await fetchRecentTransactions();
-
-    } catch (error) {
-      console.error('❌ Officer dashboard data fetch failed:', error);
-      await fallbackOfficerData();
-    }
-  };
-
-  const fallbackOfficerData = async () => {
-    try {
-      let totalCustomers = 0;
-      let totalLoanPortfolio = 0;
-      let totalArrears = 0;
-      let activeCustomers = 0;
-
-      try {
-        const statsRes = await authAxios.get("/customers/dashboard/stats");
-        const statsData = statsRes.data.data?.stats || {};
-
-        totalCustomers = statsData.totalCustomers || 0;
-        totalLoanPortfolio = statsData.totalLoanPortfolio || 0;
-        totalArrears = statsData.totalArrears || 0;
-        activeCustomers = statsData.activeCustomers || 0;
-      } catch (statsError) {
-        console.warn('⚠️ Could not fetch stats:', statsError.message);
-      }
-
-      setStats({
-        totalCustomers,
-        totalLoanPortfolio,
-        totalAmountCollected: 0,
-        totalArrears,
-        activeCustomers,
-        pendingPromises: 0
-      });
-
-      await fetchRecentTransactions();
-
-    } catch (error) {
-      console.error('❌ Fallback also failed:', error);
-      setStats({
-        totalCustomers: 0,
-        totalLoanPortfolio: 0,
-        totalAmountCollected: 0,
-        totalArrears: 0,
-        activeCustomers: 0,
-        pendingPromises: 0
-      });
-      setRecentTransactions([]);
-    }
-  };
-
-  const fetchGeneralDashboardData = async () => {
-    try {
-      const statsRes = await authAxios.get("/customers/dashboard/stats");
-      const statsData = statsRes.data.data?.stats || {};
-
-      setStats({
-        totalCustomers: statsData.totalCustomers || 0,
-        totalLoanPortfolio: statsData.totalLoanPortfolio || 0,
-        totalAmountCollected: statsData.totalCollections || 0,
-        totalArrears: statsData.totalArrears || 0,
-        activeCustomers: statsData.activeCustomers || 0,
-        pendingPromises: statsData.pendingPromises || 0
-      });
-
-      await fetchRecentTransactions();
-
-    } catch (error) {
-      console.warn('⚠️ General dashboard fetch failed:', error.message);
-      await fallbackGeneralData();
-    }
-  };
-
-  const fallbackGeneralData = async () => {
-    try {
-      const [customersRes, transactionsRes] = await Promise.all([
-        authAxios.get("/customers?limit=1").catch(() => ({ data: { data: { customers: [] } } })),
-        authAxios.get("/transactions?limit=10").catch(() => ({ data: { data: [] } }))
-      ]);
-
-      const customers = customersRes.data.data?.customers || [];
-      const transactions = transactionsRes.data.data || transactionsRes.data || [];
-
-      setStats({
-        totalCustomers: customers.length,
-        totalLoanPortfolio: 0,
-        totalAmountCollected: 0,
-        totalArrears: 0,
-        activeCustomers: 0,
-        pendingPromises: 0
-      });
-
-      setRecentTransactions(transactions.slice(0, 10));
-
-    } catch (error) {
-      console.error('❌ General fallback failed:', error);
-      setStats({
-        totalCustomers: 0,
-        totalLoanPortfolio: 0,
-        totalAmountCollected: 0,
-        totalArrears: 0,
-        activeCustomers: 0,
-        pendingPromises: 0
-      });
-      setRecentTransactions([]);
-    }
-  };
-
   useEffect(() => {
+    if (!authService.isAuthenticated()) {
+      authService.logout();
+      navigate('/login');
+      return;
+    }
     fetchDashboardData();
   }, []);
 
@@ -412,38 +214,33 @@ const Dashboard = () => {
     const statusUpper = status?.toUpperCase();
     switch (statusUpper) {
       case 'SUCCESS':
-        return { icon: CheckCircle, color: 'text-success', bg: 'bg-success/10' };
+        return { icon: CheckCircle, color: 'text-green-600', bg: 'bg-green-50' };
       case 'FAILED':
-        return { icon: XCircle, color: 'text-error', bg: 'bg-error/10' };
+        return { icon: XCircle, color: 'text-red-600', bg: 'bg-red-50' };
       case 'PENDING':
-        return { icon: Clock, color: 'text-warning', bg: 'bg-warning/10' };
+        return { icon: Clock, color: 'text-yellow-600', bg: 'bg-yellow-50' };
       default:
         return { icon: Clock, color: 'text-ncb-text', bg: 'bg-gray-50' };
     }
   };
 
+  // Officer Style Stats Cards - 3 cards (same style as CustomerPage)
   const statCards = [
     {
-      title: userRole === 'officer' ? "My Portfolio" : "Total Portfolio",
-      value: formatAmount(stats.totalLoanPortfolio),
+      title: "Total Arrears",
+      value: formatAmount(stats.totalArrears),
       icon: Wallet,
       color: "from-ncb-heading to-ncb-heading-dark"
     },
     {
-      title: userRole === 'officer' ? "My Collections" : "Total Collections",
+      title: "Total Collections",
       value: formatAmount(stats.totalAmountCollected),
-      icon: TrendingUp,
+      icon: DollarSign,
       color: "from-ncb-heading to-ncb-heading-dark"
     },
     {
-      title: userRole === 'officer' ? "Active Arrears" : "Total Arrears",
-      value: formatAmount(stats.totalArrears),
-      icon: AlertCircle,
-      color: "from-ncb-heading to-ncb-heading-dark"
-    },
-    {
-      title: "Active Customers",
-      value: stats.activeCustomers,
+      title: "Total Customers",
+      value: stats.totalCustomers,
       icon: Users,
       color: "from-ncb-heading to-ncb-heading-dark"
     }
@@ -471,8 +268,8 @@ const Dashboard = () => {
     return (
       <div className="flex items-center justify-center h-[calc(100vh-120px)]">
         <div className="text-center max-w-md">
-          <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-error/10 flex items-center justify-center">
-            <AlertCircle size={24} className="text-error" />
+          <div className="w-12 h-12 mx-auto mb-3 rounded-full bg-red-100 flex items-center justify-center">
+            <AlertCircle size={24} className="text-red-600" />
           </div>
           <h3 className="text-sm font-semibold text-ncb-heading mb-1">Error Loading Dashboard</h3>
           <p className="text-xs text-ncb-text mb-3">{error}</p>
@@ -487,7 +284,7 @@ const Dashboard = () => {
 
   return (
     <div className="px-3 py-1 space-y-3">
-      {/* Welcome Header - Show only first name */}
+      {/* Welcome Header */}
       <div>
         <h1 className="text-base font-bold text-ncb-heading">
           Welcome back, {getFirstName(currentUser)}
@@ -497,8 +294,8 @@ const Dashboard = () => {
         </p>
       </div>
 
-      {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Stats Grid - 3 cards (same style as CustomerPage) */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {statCards.map((stat, idx) => {
           const Icon = stat.icon;
           return (
@@ -529,9 +326,7 @@ const Dashboard = () => {
         <div className="lg:col-span-2">
           <div className="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden h-full flex flex-col">
             <div className="px-4 py-2 border-b border-gray-200 bg-gray-50 flex items-center justify-between">
-              <h3 className="text-xs font-semibold text-ncb-heading">
-                {userRole === 'officer' ? 'My Recent Transactions' : 'Recent Transactions'}
-              </h3>
+              <h3 className="text-xs font-semibold text-ncb-heading">My Recent Transactions</h3>
               <button
                 onClick={() => navigate('/transactions')}
                 className="text-[10px] text-ncb-blue hover:text-ncb-blue-light transition-colors flex items-center gap-1"
@@ -548,22 +343,18 @@ const Dashboard = () => {
                   </div>
                   <p className="text-xs text-ncb-heading font-medium mb-1">No Transactions Yet</p>
                   <p className="text-[10px] text-ncb-text">
-                    {userRole === 'officer'
-                      ? 'Process your first payment to see transactions here'
-                      : 'No transactions have been recorded yet'}
+                    Process your first payment to see transactions here
                   </p>
-                  {userRole === 'officer' && (
-                    <button
-                      onClick={() => navigate('/payments')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-ncb-blue rounded-md hover:bg-ncb-blue-light mt-3"
-                    >
-                      Process Payment
-                    </button>
-                  )}
+                  <button
+                    onClick={() => navigate('/payments')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-ncb-blue rounded-md hover:bg-ncb-blue-light mt-3"
+                  >
+                    Process Payment
+                  </button>
                 </div>
               ) : (
                 <div className="divide-y divide-gray-200 max-h-[320px] overflow-y-auto">
-                  {recentTransactions.slice(0, 5).map((transaction, idx) => {
+                  {recentTransactions.map((transaction, idx) => {
                     const StatusIcon = getStatusConfig(transaction.status).icon;
                     const statusColor = getStatusConfig(transaction.status).color;
                     const statusBg = getStatusConfig(transaction.status).bg;

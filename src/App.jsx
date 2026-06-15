@@ -1,9 +1,11 @@
+// App.jsx
 import React, { useEffect, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
 import Dashboard from './pages/Dashboard';
 import SupervisorDashboard from './pages/SupervisorDashboard';
 import CustomerPage from './pages/CustomerPage';
+import OfficersPage from './pages/OfficersPage';
 import ReportsPage from './pages/ReportsPage';
 import CustomerDetails from './pages/CustomerDetails';
 import PaymentPage from './pages/PaymentPage';
@@ -63,7 +65,6 @@ const MainLayoutComponent = ({ children }) => {
     setSearchValue(value);
   };
 
-  // Clone children and pass search props to them
   const childrenWithProps = React.Children.map(children, child => {
     if (React.isValidElement(child)) {
       return React.cloneElement(child, {
@@ -76,13 +77,11 @@ const MainLayoutComponent = ({ children }) => {
 
   return (
     <div className="app-container">
-      <Sidebar
-        onMenuToggle={toggleSidebar}
-        user={authService.getCurrentUser()}
-      />
+      <Sidebar sidebarCollapsed={sidebarCollapsed} />
       <div className={`main-content-wrapper ${sidebarCollapsed ? 'collapsed' : ''}`}>
-        <Navbar 
-          onMenuToggle={toggleSidebar} 
+        <Navbar
+          onMenuToggle={toggleSidebar}
+          sidebarCollapsed={sidebarCollapsed}
           onSearch={handleSearch}
           searchValue={searchValue}
         />
@@ -97,20 +96,20 @@ const MainLayoutComponent = ({ children }) => {
 };
 
 // Protected Route component
-const ProtectedRoute = ({ children, requireSupervisor = false, requireAdmin = false }) => {
+const ProtectedRoute = ({ children, allowedRoles = [] }) => {
   const isAuthenticated = authService.isAuthenticated();
+  const userRole = authService.getUserRole();
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
   }
 
-  // Check if route requires supervisor role
-  if (requireSupervisor && !authService.isSupervisor() && !authService.isAdmin()) {
-    return <Navigate to="/dashboard" replace />;
-  }
-
-  // Check if route requires admin role
-  if (requireAdmin && !authService.isAdmin()) {
+  // Check role restrictions if specified
+  if (allowedRoles.length > 0 && !allowedRoles.includes(userRole)) {
+    // Redirect to appropriate dashboard based on role
+    if (userRole === 'supervisor' || userRole === 'admin') {
+      return <Navigate to="/supervisor" replace />;
+    }
     return <Navigate to="/dashboard" replace />;
   }
 
@@ -120,11 +119,11 @@ const ProtectedRoute = ({ children, requireSupervisor = false, requireAdmin = fa
 // Helper function to get default route based on user role
 const getDefaultRoute = () => {
   if (authService.isAuthenticated()) {
-    if (authService.isAdmin() || authService.isSupervisor()) {
+    const userRole = authService.getUserRole();
+    if (userRole === 'admin' || userRole === 'supervisor') {
       return "/supervisor";
-    } else {
-      return "/dashboard";
     }
+    return "/dashboard";
   }
   return "/login";
 };
@@ -137,27 +136,36 @@ function App() {
           {/* Login route */}
           <Route path="/login" element={<LoginPage />} />
 
-          {/* Supervisor Dashboard - accessible to supervisors and admins */}
+          {/* Supervisor Dashboard - for supervisors and admins */}
           <Route
             path="/supervisor"
             element={
-              <ProtectedRoute requireSupervisor={true}>
+              <ProtectedRoute allowedRoles={['supervisor', 'admin']}>
                 <SupervisorDashboard />
               </ProtectedRoute>
             }
           />
 
-          {/* Regular Dashboard - accessible to all authenticated users */}
+          <Route
+            path="/officers"
+            element={
+              <ProtectedRoute allowedRoles={['admin', 'supervisor']}>
+                <OfficersPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Officer Dashboard - for officers only */}
           <Route
             path="/dashboard"
             element={
-              <ProtectedRoute>
+              <ProtectedRoute allowedRoles={['officer']}>
                 <Dashboard />
               </ProtectedRoute>
             }
           />
 
-          {/* Other protected routes */}
+          {/* Shared routes - accessible by all authenticated users */}
           <Route
             path="/customers"
             element={
@@ -203,6 +211,30 @@ function App() {
             element={
               <ProtectedRoute>
                 <ReportsPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Profile and Settings */}
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute>
+                <div className="p-6">
+                  <h1 className="text-xl font-bold text-ncb-heading">Profile</h1>
+                  <p className="text-sm text-ncb-text mt-2">Profile page coming soon...</p>
+                </div>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/settings"
+            element={
+              <ProtectedRoute>
+                <div className="p-6">
+                  <h1 className="text-xl font-bold text-ncb-heading">Settings</h1>
+                  <p className="text-sm text-ncb-text mt-2">Settings page coming soon...</p>
+                </div>
               </ProtectedRoute>
             }
           />

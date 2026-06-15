@@ -1,3 +1,4 @@
+// src/pages/CustomerPage.jsx
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -19,27 +20,40 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Search and filter states
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
-  // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
   const [rowsPerPage, setRowsPerPage] = useState(10);
   const [totalPages, setTotalPages] = useState(0);
 
-  // User role state
   const [userRole, setUserRole] = useState('officer');
   const [isSupervisor, setIsSupervisor] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [currentUser, setCurrentUser] = useState(null);
 
-  // Sync search value from navbar
+  const getOfficerNameForSearch = (customer) => {
+    if (customer.assignedToUser) {
+      const user = customer.assignedToUser;
+      if (user.firstName || user.lastName) {
+        return `${user.firstName || ''} ${user.lastName || ''}`.trim();
+      }
+      if (user.username) return user.username;
+      if (user.name) return user.name;
+    }
+    if (customer.assignedToOfficer) {
+      if (customer.assignedToOfficer.firstName || customer.assignedToOfficer.lastName) {
+        return `${customer.assignedToOfficer.firstName || ''} ${customer.assignedToOfficer.lastName || ''}`.trim();
+      }
+      if (customer.assignedToOfficer.username) return customer.assignedToOfficer.username;
+    }
+    return '';
+  };
+
   useEffect(() => {
     setSearchTerm(searchValue);
   }, [searchValue]);
 
-  // Get user role from auth service
   const getUserInfo = () => {
     const user = authService.getCurrentUser();
     setCurrentUser(user);
@@ -73,19 +87,23 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
     fetchData();
   }, []);
 
-  // Filter customers when searchTerm or statusFilter changes
   useEffect(() => {
     let result = [...customers];
 
     if (searchTerm) {
       const term = searchTerm.toLowerCase();
-      result = result.filter(customer =>
-        customer.name?.toLowerCase().includes(term) ||
-        customer.email?.toLowerCase().includes(term) ||
-        customer.phoneNumber?.includes(term) ||
-        customer.customerId?.toLowerCase().includes(term) ||
-        customer.nationalId?.includes(term)
-      );
+      result = result.filter(customer => {
+        const officerName = getOfficerNameForSearch(customer).toLowerCase();
+        
+        return (
+          customer.name?.toLowerCase().includes(term) ||
+          customer.email?.toLowerCase().includes(term) ||
+          customer.phoneNumber?.includes(term) ||
+          customer.customerId?.toLowerCase().includes(term) ||
+          customer.nationalId?.includes(term) ||
+          officerName.includes(term)
+        );
+      });
     }
 
     if (statusFilter) {
@@ -117,7 +135,9 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
       }
 
       const userInfo = getUserInfo();
-      const route = userInfo.isSupervisor || userInfo.isAdmin ? '/customers' : '/customers/assigned-to-me';
+      const route = userInfo.isSupervisor || userInfo.isAdmin 
+        ? '/customers?include=assignedToUser' 
+        : '/customers/assigned-to-me?include=assignedToUser';
 
       const response = await authAxios.get(route);
 
@@ -171,40 +191,69 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
     setSearchTerm('');
     setStatusFilter('');
     setCurrentPage(1);
+    if (onSearch) {
+      onSearch('');
+    }
   };
 
-  // Handle search from navbar - this will be called by the navbar's onSearch prop
-  const handleSearchFromNavbar = (value) => {
-    setSearchTerm(value);
-  };
-
-  // Get paginated customers
   const paginatedCustomers = filteredCustomers.slice(
     (currentPage - 1) * rowsPerPage,
     currentPage * rowsPerPage
   );
 
-  // Calculate stats - Only 3 cards
-  const stats = [
+  // Calculate stats - Conditional styling based on role
+  const totalCustomers = customers.length;
+  const totalPortfolio = customers.reduce((sum, c) => sum + parseFloat(c.loanBalance || 0), 0);
+  const totalArrears = customers.reduce((sum, c) => sum + parseFloat(c.arrears || 0), 0);
+  
+  const isOfficer = !isSupervisor && !isAdmin;
+
+  // Officer Style Stats Cards (Large gradient cards with p-4 padding)
+  const officerStatCards = [
     {
-      title: isSupervisor || isAdmin ? 'Total Customers' : 'My Customers',
-      value: customers.length,
+      title: 'My Customers',
+      value: totalCustomers,
       icon: Users,
       color: 'from-ncb-heading to-ncb-heading-dark'
     },
     {
-      title: isSupervisor || isAdmin ? 'Total Portfolio' : 'My Portfolio',
-      value: formatCurrency(customers.reduce((sum, c) => sum + parseFloat(c.loanBalance || 0), 0)),
+      title: 'My Portfolio',
+      value: formatCurrency(totalPortfolio),
       icon: Wallet,
       color: 'from-ncb-heading to-ncb-heading-dark'
     },
     {
-      title: isSupervisor || isAdmin ? 'Total Arrears' : 'My Arrears',
-      value: formatCurrency(customers.reduce((sum, c) => sum + parseFloat(c.arrears || 0), 0)),
+      title: 'My Arrears',
+      value: formatCurrency(totalArrears),
       icon: AlertCircle,
       color: 'from-ncb-heading to-ncb-heading-dark'
     }
   ];
+
+  // Supervisor Style Stats Cards (Compact colored cards with p-3 padding)
+  const supervisorStatCards = [
+    {
+      title: 'Total Customers',
+      value: totalCustomers,
+      icon: Users,
+      color: 'bg-blue-500'
+    },
+    {
+      title: 'Total Portfolio',
+      value: formatCurrency(totalPortfolio),
+      icon: Wallet,
+      color: 'bg-purple-500'
+    },
+    {
+      title: 'Total Arrears',
+      value: formatCurrency(totalArrears),
+      icon: AlertCircle,
+      color: 'bg-red-500'
+    }
+  ];
+
+  const statCards = isOfficer ? officerStatCards : supervisorStatCards;
+  const isOfficerView = isOfficer;
 
   if (loading) {
     return (
@@ -218,11 +267,11 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
   }
 
   return (
-    <div className="px-3 py-1 space-y-3">
+    <div className={isOfficerView ? "px-3 py-1 space-y-3" : "px-4 py-5 space-y-5 bg-gray-50 min-h-screen"}>
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-base font-bold mb-2 text-ncb-heading">
+          <h1 className={isOfficerView ? "text-base font-bold mb-2 text-ncb-heading" : "text-xl font-bold text-ncb-heading"}>
             {isSupervisor || isAdmin ? 'Customer Management' : 'My Customers'}
           </h1>
           <p className="text-xs text-ncb-text mt-0.5">
@@ -231,7 +280,6 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
               : 'View and manage your assigned customers'}
           </p>
         </div>
-        {/* Filter Dropdown - Status Filter Only */}
         <div className="flex gap-3">
           <select
             value={statusFilter}
@@ -253,31 +301,50 @@ const CustomerPage = ({ onSearch, searchValue = '' }) => {
         </div>
       </div>
 
-      {/* Stats Cards - 3 cards aligned properly */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {stats.map((stat, idx) => {
-          const Icon = stat.icon;
-          return (
-            <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-card-hover transition-all duration-200">
-              <div className="p-4">
-                <div className="flex items-start justify-between mb-3">
-                  <div>
-                    <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">
-                      {stat.title}
-                    </p>
-                    <p className="text-lg font-bold text-ncb-heading mt-1">
-                      {stat.value}
-                    </p>
-                  </div>
-                  <div className={`p-2 rounded-lg bg-gradient-to-r ${stat.color}`}>
-                    <Icon size={18} className="text-white" />
+      {/* Stats Cards - Conditional styling based on role */}
+      {isOfficerView ? (
+        // Officer Style - Large gradient cards
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {statCards.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm hover:shadow-card-hover transition-all duration-200">
+                <div className="p-4">
+                  <div className="flex items-start justify-between mb-3">
+                    <div>
+                      <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">
+                        {stat.title}
+                      </p>
+                      <p className="text-lg font-bold text-ncb-heading mt-1">
+                        {stat.value}
+                      </p>
+                    </div>
+                    <div className={`p-2 rounded-lg bg-gradient-to-r ${stat.color}`}>
+                      <Icon size={18} className="text-white" />
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      ) : (
+        // Supervisor Style - Compact colored cards
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {statCards.map((stat, idx) => {
+            const Icon = stat.icon;
+            return (
+              <div key={idx} className="bg-white rounded-lg border border-gray-200 shadow-sm p-3">
+                <div className={`p-1.5 rounded-lg ${stat.color} bg-opacity-10 inline-block mb-2`}>
+                  <Icon size={14} className={stat.color.replace('bg-', 'text-')} />
+                </div>
+                <p className="text-[10px] font-semibold text-ncb-text uppercase tracking-wider">{stat.title}</p>
+                <p className="text-base font-bold text-ncb-heading mt-0.5">{stat.value}</p>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Error Alert */}
       {error && (
