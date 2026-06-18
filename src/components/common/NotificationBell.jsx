@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Bell, Check, Archive, AlertCircle, UserPlus, CreditCard, Calendar, X, Activity, TrendingUp, Users, Zap, Target, BarChart3, Download } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import notificationService from '../../services/notificationService';
-import { formatDistanceToNow, format } from 'date-fns';
+import { formatDistanceToNow} from 'date-fns';
 
 const NotificationBell = () => {
     const navigate = useNavigate();
@@ -116,7 +116,7 @@ const NotificationBell = () => {
         }
     };
 
-    const getIcon = (type, priority) => {
+    const getIcon = (type) => {
         switch (type) {
             // Officer notifications
             case 'PromiseDue':
